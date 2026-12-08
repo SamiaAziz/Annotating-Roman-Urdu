@@ -1,0 +1,1569 @@
+     Prompt-driven Detection of Offensive Urdu Language using Large
+                            Language Models
+
+                           Iffat Maab1 , Usman Haider2 , Junichi Yamagishi1
+                             1
+                               National Institute of Informatics, Tokyo, Japan
+                                      2
+                                        University of Galway, Ireland
+                                     {maab, jyamagis}@nii.ac.jp
+                                usman.haider@universityofgalway.ie
+
+
+                      Abstract                                Developing and evaluating hate speech detection
+                                                              systems for low-resource languages is a useful and
+    Offensive language detection poses a signif-
+    icant challenge in modern social spaces, ne-              understudied direction, which requires the creation
+    cessitating advanced solutions. Online media              of annotated datasets (Ullah et al., 2023).
+    platforms have been known to escalate acts of
+                                                              Recent advancements in large language models
+    violence and broader conflicts, and thus, an
+    automated system to help counter offensive                (LLMs) have demonstrated significant improve-
+    content is essential. Traditional NLP mod-                ments in a variety of NLP tasks through zero-shot
+    els have typically dominated the field of hate            and few-shot learning techniques (Brown et al.,
+    speech detection, but require careful model de-           2020; Kojima et al., 2022). Notably, in-context
+    sign and extensive tuning. Moreover, a no-                learning, which does not require fine-tuning, has
+    table resource gap exists for addressing offen-           significantly advanced the capabilities of these
+    sive languages, particularly those transcribed            models (Meta, 2024; Achiam et al., 2023; Touvron
+    in non-native scripts, such as Roman Urdu and
+                                                              et al., 2023; Beltagy et al., 2022; Shin et al., 2020;
+    Urdu. This study explores the potential of pre-
+    trained LLMs in using prompt-based methods                Schick and Schütze, 2020). However, these devel-
+    using different transcriptions of the Urdu lan-           opments primarily benefit resource-rich languages,
+    guage, particularly their efficacy in detecting           while under-resourced languages such as Urdu still
+    offensive content in diverse linguistic contexts.         face considerable challenges in terms of accuracy
+    Our study employs state-of-the-art open-source            and reliability. Urdu, spoken by more than 70 mil-
+    LLMs, including advanced variants of Llama,               lion people, has a complex morphological struc-
+    Qwen, Lughaat, and proprietary GPT-4, which
+                                                              ture and remains significantly underrepresented in
+    are evaluated through prompting strategies in
+    different under-resourced languages. Our find-            NLP (Blasi et al., 2021). This presents distinct
+    ings show that pre-trained LLMs achieve per-              challenges in evaluating LLMs performance in gen-
+    formance comparable to traditional fine-tuned             eration tasks for this language (Arif et al., 2024).
+    benchmarks in detecting hateful and offensive
+    content.
+                                                              Although English serves as the official language
+                                                              of Pakistan (Rahman, 1997), Urdu holds the sta-
+    Content Warning: This paper contains ex-                  tus of the national language and plays a central
+    amples from datasets which are offensive in               role in cultural and social interactions. The Urdu
+    nature.
+                                                              script is an abjad writing system that evolved from
+                                                              the Persian script, which in turn originated from
+1   Introduction
+                                                              traditions of the Arabic script (Alam and Hussain,
+In today’s digital age, social computing has signif-          2022; Ubul et al., 2017). In everyday written com-
+icantly reshaped how people interact, particularly            munication, it is common for individuals to use
+on social media platforms and online forums. How-             Romanized Urdu, where the Urdu language is tran-
+ever, these same modalities create a conducive en-            scribed using Latin characters (Shakeel and Karim,
+vironment for the spread of harmful and aggressive            2020). People frequently engage in code-switching,
+expressions. Detecting hate speech is challenging             seamlessly alternating between English and Urdu at
+for humans (Jackson, 2011), which highlights the              various linguistic levels, such as within a single sen-
+critical need to fully understand the strengths and           tence, clause, or even at the phrase level, reflecting
+limitations of crowd-sourced annotation, not only             the bilingual and dynamic nature of communica-
+in English but also in under-resourced languages.             tion in Pakistan (Ansari et al., 2020; Bashir, 2011;
+                                                         4302
+       Proceedings of the 19th Conference of the European Chapter of the Association for Computational Linguistics
+                                        Volume 1: Long Papers, pages 4302–4327
+                           March 24-29, 2026 ©2026 Association for Computational Linguistics
+Garcia, 2011). This poses challenges as Roman                P ER - CLASS      RUHSOLD RUTUBE USADC
+Urdu is an informal and colloquial language that             Labels           Coarse Fine Binary Binary
+does not adhere to standardized word forms, sen-             Normal           5342   4917   5000      2816
+tence structure, uniform abbreviations, or specific          Abusive          4650   2208   5000      2854
+                                                             Sexual Hate      -       770     -         -
+spelling rules (Saeed et al., 2021), thus presenting         Religious Hate   -       719     -         -
+a substantially greater modeling challenge.                  Profane          -       582     -         -
+
+Supervised deep learning methods currently rep-              Prompts Tested
+                                                             English        ✓         ✓      ✓          ✓
+resent the cutting-edge approach for text classifi-          Roman Urdu     ✓         ✓      -          -
+cation tasks, including online hate speech detec-            Urdu           ✓         -      -          -
+tion (Nobata et al., 2016; Van Aken et al., 2018;
+Akhter et al., 2020; Rizwan et al., 2020). Although      Table 1: Summary of the data available for coarse- and
+fine-tuned models are renowned for their strong          fine-grained tasks using RUHSOLD, and binary tasks
+performance in a variety of tasks, the complex-          for RUTUBE and USADC, while also detailing the
+                                                         implementation of prompt-based methodologies across
+ity and resource requirements of fine-tuning these
+                                                         each dataset.
+models tend to make them less adaptable and more
+prone to dataset biases (Plaza-del Arco et al., 2021;
+Parthasarathy et al., 2024; Huang et al., 2020). Sim-    the term abusive interchangeably with offensive,
+ilarly, the reliance on manually annotated datasets      acknowledging their nuanced differences. This
+in hate speech detection systems has led studies         choice aligns with previous studies and datasets
+(Waseem and Hovy, 2016; Kwok and Wang, 2013)             (Rizwan et al., 2020; Akhter et al., 2020), which of-
+to demonstrate that a narrow focus on specific types     ten merge these categories under terms like ”offen-
+of hate speech or scenarios can skew their content       sive/abusive,” so we adopt this convention for con-
+(Gao et al., 2017).                                      sistency with the existing literature and resources.
+To the best of our knowledge, the literature on in-      In our study, we first aim to determine how well
+context learning through prompt engineering for          prompt-based approaches with small and large pre-
+Urdu text classification is quite sparse, with only      trained LLMs capture the complex linguistic nu-
+a few studies addressing this topic (Ullah et al.,       ances of Urdu in detecting hate speech and abusive
+2023; Arif et al., 2024; Rizwan et al., 2020). Taken     texts to clarify their potential for under-resourced
+together, Rizwan et al. (2020) contributes the RUH-      languages with limited labeled datasets. Then,
+SOLD dataset and establishes supervised baselines        we assess the performance improvements offered
+using pretrained embeddings, providing a valuable        by different prompt-based Urdu transcriptions as
+resource for hate speech detection in Roman Urdu.        shown in Table 7 in the Appendix to assess which
+Ullah et al. (2023) compared standard fine-tuning        models most effectively understand Urdu in its var-
+and prompt-based fine-tuning with BERT-family            ious forms and scripts. To this end, we conduct
+models, offering insights into parameter-efficient       an extensive evaluation of multiple open-source
+adaptation for Urdu text classification. More re-        LLMs on coarse- and fine-grained classification
+cently, Arif et al. (2024) explores the applicability    tasks for Roman Urdu and Urdu datasets. This ap-
+of generalist models such as GPT-4 and Llama-8B,         proach not only benchmarks the performance of
+using Urdu-script dataset. In contrast, our work         different linguistic prompts, but also enhances our
+centers on inference-time prompting and in-context       understanding of language processing in bilingual
+learning with modern LLMs, extending existing            contexts.
+evaluations across scripts and datasets to better
+understand their behavior in low-resource and mul-       2     Related work
+tilingual settings. This paper investigates the effec-
+tiveness of prompts in English, Roman Urdu, and          Research on automated detection of hate speech
+Urdu to identify offensive language within com-          has advanced significantly in the past five years.
+ments sourced from both Roman Urdu (Rizwan               This area comprises a variety of interconnected
+et al., 2020; Akhter et al., 2020) and Urdu (Arif        tasks. Waseem and Hovy (2016) provides a dataset
+et al., 2024) texts on social platforms such as Twit-    comprising 16,000 hate speech-labeled tweets, ex-
+ter and YouTube. In this manuscript, we focus on         ploring the most effective features for accurate iden-
+the detection of offensive Urdu language and use         tification. In a subsequent study, Waseem (2016)
+                                                     4303
+expanded on this work by addressing personal bias       eral Alphabet for Cameroonian Languages). Such
+in annotations through the involvement of multi-        efforts demonstrate how standardized Latin-script
+ple annotators. An important contribution to the        representations can enhance computations and lin-
+field was the development of Roman Urdu hate            guistic accessibility in under-resourced languages,
+speech and offensive language dataset called RUH-       mirroring the role of Roman Urdu as a bridge to-
+SOLD by Rizwan et al. (2020). To advance the            ward broader NLP support for Urdu. Jaavid et al.
+detection of hate speech and offensive language in      (2024) extends LLMs to non-English languages
+multiple languages, the Forum for Information Re-       with non-Roman scripts by using romanized text
+trieval Evaluation (FIRE) hosts an initiative known     as an interface for instruction tuning. Hermjakob
+as Hate-Speech and Offensive Content Identifica-        et al. (2018) introduced uroman, a tool designed to
+tion (HASOC) in Indo-European languages (Mandl          convert text from numerous languages and scripts,
+et al., 2019). Akhter et al. (2020) also evaluates      including Chinese, Arabic, and Cyrillic, into a uni-
+different machine learning classifiers to detect of-    fied Latin-script format. Adouane et al. (2016)
+fensive language within Urdu text.                      addressed language identification for informal Ro-
+                                                        manized Arabic and Berber using supervised ma-
+In recent studies, such as the work by An (2023),
+                                                        chine learning to handle mixed-language text.
+highlighted the utility of prompt-based learning in
+low-resource linguistic settings where traditional      3   Methodology
+fine-tuning is computationally expensive. Other
+studies (Girón et al., 2025; Gao et al., 2021; Wang     Previous studies indicate that adapting LLMs
+et al., 2022; Lee et al., 2021; Jin et al., 2022;       through instruction-based fine-tuning is a common
+Schucher et al., 2022) also affirm the superior clas-   method to achieve gains in performance (David-
+sification performance of prompt-based methods          son et al., 2017; Fortuna and Nunes, 2018). How-
+in environments with limited resources. Design-         ever, fine-tuning language models is resource in-
+ing language-specific prompts for language models       tensive and is dependent on annotated data. Con-
+significantly improves their ability to make accu-      sequently, efficacy of fine-tuned methods depends
+rate predictions by effectively utilizing contextual    significantly on the quality and volume of train-
+cues, even with minimal examples (few-shots) or         ing data, and creating annotated datasets for toxic
+in zero-shot settings (Seo et al., 2022). Along these   content such as racism, attacks, hate speech, abuse,
+lines, Tahir et al. (2024) evaluate the capabilities    and offense is challenging for various languages.
+of LLMs including GPT-3.5-Turbo in a zero-shot
+                                                        The methodology adopted in this study is designed
+setting across 14 different tasks using 15 distinct
+                                                        to explore how pretrained LLMs in hate speech
+Urdu datasets. Singh et al. (2024) evaluates state-
+                                                        detection for under-resourced languages perform.
+of-the-art open-source LLMs on generation tasks
+                                                        Prompt engineering research has mainly focused
+across 29 under-represented Indic languages. Re-
+                                                        on English, but recent studies, such as Song et al.
+cent work by Jin et al. (2024) explores the use of
+                                                        (2022), have tested its effectiveness in other lan-
+GPT-3.5 in generating realistic test cases for hate
+                                                        guages such as Chinese, with results indicating that
+speech detection to uncover the shortcomings of
+                                                        prompt usage led to favorable results for text classi-
+LLMs. In essence, LLMs offer a wide range of use-
+                                                        fication. Winata et al. (2021) and Nie et al. (2022)
+ful applications that exceed their initial generative
+                                                        worked on non-English prompts on several multi-
+capabilities.
+                                                        lingual tasks. Our work continues in this direction;
+It is beneficial for the community that users can       we combine in-context learning through different
+interpret multiple orthographies that support seam-     language prompts to determine the capacity of var-
+less text conversion (Person, 2009). Bàsàá’s ortho-     ious LLMs in processing the linguistic subtleties
+graphic history reflects diverse systems shaped by      of Urdu. The primary objective is to identify the
+English, German, and French transcription prac-         performance gaps of fine-tuned models versus pre-
+tices (Bird, 2001). Recent work by O’Neil et al.        trained LLMs, reducing the reliance on model fine-
+(2023) highlights the use of NLP techniques over        tuning and scarce annotated data for low-resource
+traditional baselines in resource-scarce environ-       languages, such as Urdu (Rizwan et al., 2020; Ul-
+ments, focusing on the orthographic conversion of       lah et al., 2023). Our approach increases flexibility
+Bàsàá texts from the Protestant missionary orthog-      in model selection, particularly through the use of
+raphy to the current national standard, AGLC (Gen-      multiple LLMs.
+                                                    4304
+The design of our prompts is primarily driven by          the English version into Latin script while preserv-
+their inherent flexibility to provide a robust plat-      ing semantic fidelity. Direct adoption, however, re-
+form for experimenting with various LLMs across           quired iterative refinements; a particular challenge
+different sizes, using different languages, and with-     emerged with the translation of the label "Abusive"
+out the need for fine-tuning. Similar type of prompt-     for task prediction. The term "Gaali" directly con-
+ing methods exist for hate speech classification as      veys the meaning of abuse, but its antonym "Not
+reported by Choudhary et al. (2025); Han and Tang         abusive" lacks a clear, single context-independent
+(2022) which also shows that a substantial number         translation in Roman Urdu or Urdu. Its mean-
+of input-labels pairs (few-shots) are necessary for       ing varies by context, with formal or literary al-
+good performance. To demonstrate the adaptabil-           ternatives including Tareef karna (praise), Tahsin
+ity of LLMs to the Urdu language across varying          (appreciation), Shaista kalami (polite speech), and
+linguistic contexts, we introduce prompts in three        Narm guftugu (gentle conversation). For in-context
+different settings: first in English, then in Roman       learning, classification requires labels with direct
+Urdu, and finally in Urdu. We evaluate the prompts        relevance so that LLMs can consistently map in-
+in the following settings.                                puts to outputs. After careful analysis of some test
+                                                          prompts, we determined that ‘Ikhlaqi’ (ethical) and
+Zero-shot For zero-shot learning, the model is           ‘Khair Ikhlaqi’ (non-ethical) best operationalize the
+provided with a natural language query without            categories, being both semantically appropriate and
+question-answer pairs for sentence classification         prevalent in our test sets. For more prompt details,
+and is not fine-tuned. The zero-shot settings are         see Appendix B.
+listed at the top in Table 7 in the Appendix.
+                                                         4   Experimental Setup
+Few-shot (K - SHOTS) In the few-shot setting, rel-
+evant examples are provided in addition to the zero-     Datasets Our study utilizes three distinct datasets
+shot prompt, except that the examples are provided       that span a range of content related to hate speech,
+in question-answer pairs (i.e., sentence-label pairs).   including the detection of abusive language. The
+Given the limited data, the parameter ‘k’ (number        first dataset is Roman Urdu Hate-Speech and Of-
+of examples) is selected based on the specific task.     fensive Language Detection (RUHSOLD) derived
+We carefully selected K - SHOTS examples manu-           from Rizwan et al. (2020), and comprises 9,992 and
+ally, showcasing the best cases for each category.       9,196 tweets labeled for coarse- and fine-grained
+Our K - SHOTS examples were manually curated             classification, respectively. The coarse-grained
+to ensure balanced and informative prompts. This         dataset is categorized into binary labels for Abu-
+was necessary because the fine-grained RUHSOLD           sive/Offensive versus Normal/Non-Abusive, while
+dataset is highly imbalanced, sentence lengths vary      the fine-grained dataset expands the Abusive/Of-
+substantially, and random sampling can produce           fensive label into four granular level categories of
+ambiguous or unrepresentative examples. Given            Abusive, Religious Hate, Sexual Hate, and Pro-
+that in-context learning for Urdu hate speech is         fane/Untargeted. Table 1 provides a summary of
+still underexplored, manual selection helped main-       the examples available for each task. The sec-
+tain clarity and consistency. We therefore used          ond dataset is also in Roman Urdu, sourced from
+the same curated k-shot set across English, Roman        Akhter et al. (2020)1 . From the original 147,000
+Urdu, and Urdu prompts, while ensuring cover-            user comments collected from various YouTube
+age of frequently used terms that distinguish abuse      videos, we randomly sampled 10,000 comments to
+categories in each language.                             enable a balanced comparison with the RUHSOLD
+                                                         dataset. We refer to this dataset as Roman Urdu
+Prompt Design Given the toxic nature of                  Tube (RUTUBE), where each comment is anno-
+datasets, we tested multiple prompts and found the       tated as either abusive or non-abusive. The third
+system prompt:"You are an abusive language detec-        dataset, which incorporates the Urdu script rather
+tor" more effective than "offensive language detec-      than Roman Urdu, is derived from the work doc-
+tor." Also, since fine-grained classification requires   umented by Arif et al. (2024), previously utilized
+distinguishing categories such as sexual hate, reli-     by Akhter et al. (2020); Amjad et al. (2022), cate-
+gious hate, and profane language, framing the task          1
+                                                              https://github.com/shaheerakr/
+as abusive language detection proved more appro-         roman-urdu-abusive-comment-detector/blob/master/
+priate. For the Roman Urdu prompt, we translated         dataset.csv
+
+                                                     4305
+gorizing it with binary labels as either abusive or                                  COARSE-GRAINED
+                                                                              English   Roman Ur.   Urdu
+non-abusive. We name this dataset the Urdu Script         Model              Acc. F1    Acc.  F1  Acc. F1
+Abuse Detection Corpus (USADC).                           Llama-3.2-1B       57.76 54.47 51.87   57.50 53.43 45.43
+                                                          + K - SHOTS        60.20 60.20 52.90   58.80 52.19 48.63
+Tasks For RUHSOLD, we conduct coarse- and
+                                                          Llama-3.2-3B       63.60 64.08 55.93   50.87 54.67 48.60
+fine-grained evaluations using both zero-shot and         + K - SHOTS        66.47 67.12 56.25   53.53 56.77 49.55
+few-shot settings across English, Roman Urdu, and         Llama-3-8B         65.22 65.30 63.88   63.88 55.79 44.69
+Urdu prompts. The zero-shot prompts are shown             + K - SHOTS        70.88 69.82 66.66   65.02 59.12 49.79
+in Table 7, and the few-shot prompts in Table 10.         Llama-3-70B        74.36 74.36 70.26   70.76 70.83 68.88
+For RUTUBE and USADC, we restrict our study               + K - SHOTS        78.41 78.41 73.77   73.11 73.68 71.07
+
+to English-based prompts. This decision is moti-          Qwen-2-7B          73.21 73.21 69.17   67.40   -     -
+                                                          + K - SHOTS        76.90 75.77 70.03   69.80   -     -
+vated by: (i) Roman Urdu and Urdu prompts con-
+                                                          Qwen-2-72B         82.07 81.11 72.32   75.91   -     -
+sistently demonstrated lower performance across           + K - SHOTS        84.53 85.75 74.55   76.40   -     -
+all LLMs compared to English, and (ii) the ex-            Lughaat-1-8B       57.76 49.96 52.35   50.85 49.84 51.18
+tensive experimentation conducted on RUHSOLD              + K - SHOTS        61.58 58.75 54.09   45.49 49.28 51.40
+demonstrates sufficient generalizability across all       GPT-4              91.38 92.17 84.46   84.46 88.78 87.78
+language prompts. The same English prompt uti-            + K - SHOTS        92.91 92.58 86.05   85.37 90.14 89.05
+
+lized for the coarse-grained (binary) task in RUH-        Supervised
+                                                          BERT-M✰            54.20 -        -      -     -     -
+SOLD is used for RUTUBE and USADC. In few-                DISTIL-BERT✰       52.80 -        -      -     -     -
+shot (K - SHOTS) settings, we follow the same proce-      XLM-R✰             57.20 -        -      -     -     -
+                                                          XLM-Roberta+CNN♠   88.00 88.00 87.21* 87.14*   -     -
+dure as zero-shot but augment prompts with dataset-       RomUrEm+CNN♠       89.00 89.00 61.90* 60.92*   -     -
+specific examples. For all datasets, we adopt a 4-        BERT+CNN♠          90.00 90.00 89.21* 89.17*   -     -
+shot setup (two abusive and two non-abusive exam-                                      FINE-GRAINED
+ples), except for the fine-grained RUHSOLD task,          Llama-3-8B         59.11 53.33 21.27   20.95 15.11 15.38
+where a 5-shot setup is used with one example per         + K - SHOTS        58.15 53.15 48.55   47.08 31.77 31.70
+
+class (normal, abusive, sexual hate, religious hate,      Llama-3-70B        67.34 62.04 62.79   60.48 57.59 55.36
+                                                          + K - SHOTS        72.67 69.25 69.21   68.86 68.34 68.33
+profane). This design ensures balanced exposure
+                                                          Qwen-2-7B          52.16 49.90 50.34   51.60   -     -
+across categories despite label distribution varia-       + K - SHOTS        53.11 49.63 58.90   59.15   -     -
+tions, thus reflecting consistency with real-world        Qwen-2-72B         73.96 68.31 59.71   59.39   -     -
+settings. Furthermore, we manually curate all K -         + K - SHOTS        75.77 70.30 62.20   60.89   -     -
+SHOTS examples from each dataset to accurately            Lughaat-1-8B       44.45 44.50 29.77   29.80 49.59 49.81
+represent each class.                                     + K - SHOTS        29.59 32.81 22.23   22.81 42.84 43.47
+                                                          GPT-4              75.50 75.02 68.32   68.28 63.27 62.98
+Models We evaluate pre-trained LLMs without               + K - SHOTS        78.84 77.56 70.52   69.90 68.24 65.09
+fine-tuning, using zero-shot and few-shot prompt-         Supervised
+                                                          XLM-RoBERTa+CNN♠ 81.00 72.00 79.57* 69.39*     -     -
+ing techniques to assess in-context learning across       RomUrEm+CNN♠     75.00 64.00 55.92* 51.27*     -     -
+standard benchmarks. Our framework includes               BERT+CNN♠        82.00 75.00 78.47* 75.83*     -     -
+open-source models such as Llama-3 (1B-70B)
+(Dubey et al., 2024; Meta, 2024), Qwen-2 (7B,          Table 2: Summary of RUHSOLD results for coarse-
+72B) (Yang et al., 2024), GPT-4, and the Urdu-         and fine-grained tasks under zero- and few-shot settings
+                                                       across English, Roman Urdu, and Urdu prompts. Qwen-
+trained Lughaat, alongside reimplemented fine-
+                                                       2 variants cannot process Urdu prompts. Bold values
+tuned baselines for fair comparison. Our code is       denote each model’s best performance across tasks and
+available at the link2 . Please refer to Appendix      metrics. References include models marked with (✰)
+A for details on the hardware, models, technical       from Ullah et al. (2023) and (♠) from Rizwan et al.
+specifications, and answer parsing.                    (2020) where results marked with (*) indicate fine-tuned
+                                                       models that we reimplemented for consistent evaluation.
+5       Results & Discussion
+Coarse- & Fine-Grained Task In our first set           SOLD tasks using state-of-the-art LLMs as shown
+of experiments, we use English, Roman Urdu, and        in Table 2. Pilot experiments showed optimal per-
+Urdu prompts on the coarse- and fine-grained RUH-      formance with 4-shot examples (Figure 3), leading
+    2
+    https://github.com/nii-yamagishilab/               us to consider this setup for subsequent prompts.
+offensive-urdu-language-detection                      It can be seen in coarse-grained task, 4-shot (K -
+                                                   4306
+SHOT) learning results in clear gains over zero-shot,    ular, Urdu, an abjad-derived script adapted from
+with higher F1 scores and accuracy in distinguish-       Arabic and Persian is based on intricate ligatures,
+ing abusive from non-abusive tweets. It can also         contextual character forms, and joining rules, all
+be seen that the prompts in Roman Urdu achieved          of which pose challenges for tokenization and rep-
+performance comparable to those in English, espe-        resentation (Fatima et al., 2007; Zia et al., 2018).
+cially when applied to large-size models such as         Nevertheless, our results show that larger models,
+Llama-3-70B-Instruct, Qwen-2-72B-Instruct, and           such as Llama-70B still performed reasonably well
+GPT-4. We think that the difficulty smaller lan-         in Urdu under K - SHOT settings, achieving results
+guage models (Llama-1B, -3B) face with long              comparable to those for Roman Urdu, suggesting
+prompts (K - SHOTS) arises from their limited ability    that increased model size can partially mitigate this
+to process extended input, despite its high relevance    limitation. This highlights the adequacy of open
+to the task. Consequently, the performance gap of        source Llama-70B to effectively process Roman
+smaller size LLMs between zero-shot and K - SHOT         Urdu and Urdu, demonstrating its strong general-
+settings remains relatively small. The Lughaat-8B        ization across linguistic variations, as evidenced by
+model, developed for Urdu, shows comparatively           the findings of our study.
+lower performance on coarse-grained classification
+                                                         With the English prompt, GPT-4 substantially out-
+tasks than models of a similar scale, such as Llama-
+                                                         performed the others in 4-shot scenarios achiev-
+8B and Qwen-7B, when evaluated on English and
+                                                         ing an F1-score of 92.58, compared to 92.17
+Roman Urdu prompts. Furthermore, the model ex-
+                                                         in the regular (zero-shot) setup. For Qwen-2-
+hibited notable difficulties in K - SHOT settings for
+                                                         72B, the model consistently shows a robust per-
+both Roman Urdu and Urdu prompts, highlighting
+                                                         formance outperforming Llama-3-70B, achieving
+its limited ability to process longer inputs. Docu-
+                                                         an F1 score of 81.11 against 74.36, even without
+mentation and prior usage of this model are limited;
+                                                         k-shot-augmented examples. In general, among
+however, given its status as one of the few publicly
+                                                         the models, it is observed that GPT-4 consistently
+available Urdu-focused models, we include its re-
+                                                         achieves superior performance in all the prompt-
+sults for completeness (see Section C).
+                                                         based methodologies tested, including those in
+In Roman Urdu prompt, Qwen-72B outperformed              English, Roman Urdu and Urdu. Overall, in the
+Llama-70B with F1-score of 76.40 against 73.11           coarse-grained task, all models achieve their high-
+and similarly, Qwen-7B outshone Llama-8B scor-           est performance with English prompts, show com-
+ing 69.80 against 65.02, respectively, using K -         parable results in Roman Urdu, and the lowest in
+SHOTS , despite both pairs having comparable             Urdu. This limitation stems from the fact that most
+model sizes. Due to the fact that Alibaba’s3 (Yuan       LLMs are primarily optimized for Latin scripts,
+and Zhang, 2024; Khaskheli and Jun, 2016) Qwen-          reducing their effectiveness on morphologically
+2 model supports 29 languages, including key             complex scripts such as Urdu. In contrast, English
+South Asian languages, such as Urdu, Hindi, and          prompts align with model’s dominant training lan-
+Bengali, it has demonstrated exceptional adept in        guage, use familiar instruction patterns, reducing
+processing Urdu as a result of its extensive multilin-   ambiguity and tokenization noise that arise in Urdu
+gual training. Our findings align well with Qwen-        or Roman Urdu (see Appendix C for further details
+2’s superior performance on Roman Urdu prompts           on prompt language effects).
+compared to similarly sized Llama-3 models, par-
+                                                         We also compare our approach against state-of-
+ticularly in binary abusive detection task. However,
+                                                         the-art fine-tuned models, noting that, to the best
+it can also be seen that the Qwen-2 variants com-
+                                                         of our knowledge, no previous studies have em-
+pletely failed to process Urdu prompts, while the
+                                                         ployed pretrained LLMs on RUHSOLD. For this
+Llama-3 variants performed better in understanding
+                                                         study, we reimplemented the fine-tuned models
+Urdu language prompts. The use of Urdu prompts
+                                                         from prior work. However, since these models
+overall provides the lowest quality results. This
+                                                         rely on fine-tuning rather than in-context learning,
+is consistent with the findings by Nguyen et al.
+                                                         direct comparisons should be made with caution.
+(2025), who report that non-Latin script languages,
+                                                         Specifically, we reimplemented the fine-tuned mod-
+such as Urdu, continue to underperform despite
+                                                         els XLM-RoBERTa+CNN, RomUrEm+CNN, and
+strong multilingual benchmark scores. In partic-
+                                                         BERT+CNN (Rizwan et al., 2020), and included
+   3
+       https://www.alibaba.com/                          their original results alongside ours marked with an
+                                                     4307
+asterisk (*) in Table 2, to ensure consistency. While                               RUTUBE         USADC
+these models achieve strong performance, it is im-         Model                   Acc. F1        Acc. F1
+portant to note that they were fine-tuned on 4.7M          Llama-3-8B             66.99 65.95 50.83 47.80
+randomly collected hate-speech tweets (Rizwan              + K - SHOTS            66.48 68.12 69.08 68.70
+et al., 2020), whereas no fine-tuning is performed         Llama-3-70B            72.70 72.07 73.83 72.83
+in our settings. It can be seen that the GPT-4 K -         + K - SHOTS            76.00 74.55 79.90 78.51
+SHOT outperforms all baselines with an F1-score            Qwen-2-7B              69.01 66.20 67.76 66.97
+of 92.58, followed by the fine-tuned BERT+CNN              + K - SHOTS            69.35 68.60 72.88 72.45
+model at 89.17. Notably, Qwen-72B attains a com-           Qwen-2-72B             79.99 79.20 79.34 78.89
+parable score of 85.75 without any fine-tuning. For        + K - SHOTS            83.89 82.46 81.24 81.24
+completeness, we also report the corresponding             Lughaat-1-8B           52.59 11.56 52.34 47.82
+precision and recall results for Table 2 in Table 5.       + K - SHOTS            78.34 75.36 56.79 55.20
+Our overarching aim in this study is to determine          GPT-4                  86.70 85.95 86.41 86.34
+whether LLMs can process more nuanced cate-                + K - SHOTS            87.33 86.15 88.85 88.78
+gories of offensive language. To this end, we repeat       Supervised
+our experiments on the fine-grained RUSHSOLD,              SimpleLogistic Reg.❃ 85.50* 85.61* 74.56* 77.86*
+                                                           LogitBoost Reg.❃     85.40* 85.35* 75.43* 77.77*
+results summarized in the lower section of Table 2.
+                                                           XLM-Roberta+CNN♠ 90.15* 90.11* 84.21* 84.18*
+In this task, the ’Abusive’ category is further di-        RomUrEm+CNN♠         68.60* 68.46* 70.17* 69.16*
+vided into four sublabels, as shown in Table 1. The        BERT+CNN♠            92.55* 92.53* 78.94* 77.97*
+zero-shot prompts are listed in Table 7, and the K -       No Fine-tuning
+SHOT context examples are provided in Table 10 in          Llama-3-8b♣ (0-shot)    -      -      -    44.73
+the Appendix. Overall, we observe similar trends to        Llama-3-8b♣ (6-shot)    -      -      -    71.64
+                                                           GPT-4♣ (0-shot)         -      -      -    86.27
+those found in the coarse-grained task, with a few
+                                                           GPT-4♣ (6-shot)         -      -      -    88.71
+notable differences. Llama-8B exhibits strong per-
+formance in English prompts, while showing larger       Table 3: Comparison of RUTUBE and USADC to eval-
+performance gaps between K - SHOT and zero-shot         uate LLMs generalization capabilities in terms of accu-
+settings in Roman Urdu and Urdu. This suggests          racy and F1 scores. References include models marked
+that few-shot examples in Roman Urdu and Urdu           with (❃) from Akhter et al. (2020) and (♣) from Arif
+enhance cross-script generalization, while zero-        et al. (2024). Best performing results across all datasets,
+shot comprehension of five-class labels remains         approach and metric are highlighted in bold and un-
+                                                        derlined. Results marked with (*) indicate fine-tuned
+challenging. Details on contributing factors to this
+                                                        models that we reimplemented for consistent evaluation.
+unusual behavior of Llama-8B are provided in the
+Appendix B. Interestingly, Qwen-72B K - SHOTS
+achieve accuracy in English prompts comparable          ing its robust multilingual capability and adaptabil-
+to GPT-4 (zero-shot), underscoring its robust fine-     ity to diverse language instructions. Although fine-
+grained classification capabilities of hate speech.     tuned baselines remain competitive, open-source
+For Lughaat-8B, we find strong performance in           LLMs achieve comparable results without any
+Urdu prompts compared to Roman Urdu (F1 of              training. Among the fine-tuned approaches, GPT-4
+49.81 vs. 29.80 in zero-shot), reflecting its pre-      + K - SHOTS achieves the highest F1 score (77.56),
+training on native Urdu script. However, the per-       followed by BERT+CNN (75.83), Qwen-72B (70.30),
+formance declines with K - SHOT in all prompts for      and XLM-RoBERTa+CNN (69.39). These findings
+this model, indicating a limited ability to process     highlight the potential of instruction-tuned LLMs
+longer contextual input.                                to rival fine-tuned baselines, even in complex multi-
+                                                        classification tasks.
+Except for Lughaat, all other models show im-
+proved performance with English prompts, with           RUTUBE versus USADC In addition to RUH-
+GPT-4 K - SHOT achieving the highest F1 score of        SOLD, we evaluate pretrained LLMs performance
+77.56, followed by Qwen-72B with 70.30. While           on RUTUBE and USADC using zero- and few-
+in Urdu prompts, the Llama-70B K - SHOT model           shot methods. In this experiment, we also report
+outperforms GPT-4, achieving an F1 score of 68.33       the results of reimplemented models, denoted with
+compared to 65.09, and shows nearly equivalent          (*). For fair comparison, we report only the results
+performance in Roman Urdu prompts, demonstrat-          obtained using English prompts against fine-tuned
+                                                    4308
+                                                          mance. Specifically, we choose the Llama-3 model
+                                                          variants across varying sizes (1B, 3B, 8B, and 70B)
+                                                          to evaluate the influence of different shot examples
+                                                          in a binary coarse-grained task on the RUHSOLD
+                                                          dataset. Each k-shot scenario is designed to evenly
+                                                          distribute examples between the abusive and non-
+                                                          abusive categories. For example, in a 2-shot setup,
+                                                          one example is drawn from abusive content and
+                                                          another from non-abusive content. As shown in
+                                                          Figure 3, a progressive increase can be seen in the
+                                                          F1-score for binary classification as the number of
+                                                          shots increases, highlighting the benefit of more
+Figure 1: Influence of ‘k’ in few-shot setting with En-
+                                                          examples. However, the incremental performance
+glish prompts for zero-, 2-, 4-, and 6-shot experiments
+on Llama-3.2 and Llama-3 models of various sizes.
+                                                          gains tend to show no significant increase beyond
+                                                          4-shots, when advancing to 6-shots. These results
+                                                          indicate that while the addition of more examples
+baselines. Prior studies have evaluated the RU-           initially increases the model’s ability to discrimi-
+TUBE dataset only in (Akhter et al., 2020) and            nate between abusive and non-abusive text, there is
+the USADC dataset in (Arif et al., 2024). There-          a threshold beyond which additional examples lead
+fore, we reproduce experiments using fine-tuned ap-       to no extra gains.
+proaches from Rizwan et al. (2020) on both datasets
+for consistency (see Appendix A for model details).       5.1   Error Analysis
+Since, Akhter et al. (2020) reported results for fine-    To gain a deeper understanding of the zero-shot
+tuned approaches, such as Simple Logistic Regres-         abilities of LLMs in our tasks, we performed a qual-
+sion and LogitBoost Regression—trained on entire          itative analysis of the predictions made by Llama-
+147,000 instances of the RUTUBE dataset, we use           3-8B-Instruct, Llama-3-70B-Instruct, Qwen-2-7B-
+a sampled subset of 10,000 instances for fair com-        Instruct, and Qwen-2-72B-Instruct on the coarse-
+parison with pretrained LLMs.                             grained RUHSOLD dataset. Detailed results from
+Our findings, summarized in Table 3, show that de-        this analysis are presented in the Appendix under
+spite the absence of model fine-tuning, large-scale       Tables 11, 12, 13, and 14, respectively. These ta-
+models such as Qwen-72B achieve competitive               bles include examples of both correct and incorrect
+performance. Among the in-context learning ap-            predictions, along with insights into the models’
+proaches, GPT-4 and Qwen-72B emerge as the top-           reasoning processes, illustrating why certain devi-
+performing models across both RUTUBE and US-              ations from expected performance occurred. We
+ADC. Overall, fine-tuned models exhibit superior          noted that in examples where the model identifies
+performance on the RUTUBE, which is written in            an even slight derogatory element, the sample is
+Roman Urdu, indicating that fine-tuned approaches         predicted as abusive. To this end, we also provide
+still hold a performance edge in handling the Ro-         a detailed analysis of the fine-grained classification
+man Urdu. However, on the USADC (composed                 behavior of Llama-3-8B-Instruct and Qwen-2-7B-
+in Urdu script), GPT-4 achieves the highest F1            Instruct on RUHSOLD, revealing that both models
+score (88.78), followed by XLM-RoBERTa+CNN                tend to overgeneralize into the ”Abusive” class,
+(84.18), Qwen-72B (81.24), Llama-70B (78.51),             frequently misclassifying non-toxic content as abu-
+and BERT+CNN (77.97). These results highlight             sive. A major limitation of Llama-8B is its poor
+that while fine-tuned models perform well on Ro-          performance on the Sexual hate category, where
+man Urdu data, datasets written in Urdu script re-        only a small number of instances are correctly rec-
+main challenging, where in-context learning ap-           ognized, as shown in Figure 2. This occurs despite
+proaches without model fine-tuning demonstrate            these instances being labeled as non-abusive in the
+relatively stronger generalization.                       gold-standard annotations (Appendix C).
+
+Role of ‘k’ We also explore the impact of k-shot          Table 15 in the Appendix presents illustrative ex-
+learning by testing 1, 2, 4, and 6-shot configura-        amples of fine-grained classification outputs of
+tions to determine their impact on the model perfor-      RUHSOLD across different hate speech categories,
+                                                      4309
+                      (a) Llama-3-8B                                             (b) Qwen-2-7B
+
+Figure 2: Comparison of model performance across coarse-grained RUHSOLD using Roman Urdu prompt with
+few-shot settings for (a) Llama-3-8B and (b) Qwen-2-7B
+
+
+             Responsiveness to Given English prompt           city across the datasets. In addition, supplementary
+            prompts provided in     can process               experiments demonstrate the results of a supervised
+ Model      Roman Urdu Urdu Roman Urdu           Urdu         approach applied to the Roman Urdu datasets.
+ Llama-3          ✓          ✓         ✓           ✓
+ Qwen-2           ✓          X         ✓           ✓          6   Conclusion
+ FLAN-T5        Partial      X         ✓         Partial
+ Falcon         Partial      X         ✓           ✓          This paper aims at advancing our understanding of
+ GPT-4            ✓          ✓         ✓           ✓          abusive language detection in linguistically chal-
+                                                              lenging scenarios for the under-resourced Urdu
+Table 4: Comparative analysis of various LLMs respon-         language, a task of significant importance in so-
+siveness to prompts provided in Roman Urdu and Urdu           cial media, news media, and the research commu-
+language, while also detailing each model’s ability to in-
+                                                              nity. With the increase in digital media usage, there
+terpret and process prompts provided in English across
+these languages.                                              is a growing need for automated text classifica-
+                                                              tion systems that can address offensive content in
+                                                              non-English languages without requiring extensive
+highlighting the challenges LLMs face when mak-               training. Our extensive experimental setup under-
+ing distinctions at a granular level. Our analysis in-        scores the potential and limitations of applying
+dicates that the Lughat model often confuses sexual           LLMs in a zero-shot and few-shot configuration
+hate with religious hate, misclassifying instances            to classify sentences that manifest abuse. In ad-
+of the former as the latter. In contrast, LLaMA and           dition to exploring the ability of LLMs to detect
+Qwen models exhibit greater confusion between                 abusive content, we also examine whether prompts
+abusive and profane language. These patterns show             written in non-English languages like Roman Urdu
+the limitations that current LLMs face in capturing           and Urdu provide enough information to effectively
+the nuanced boundaries of human language, par-                distinguish between abusive and non-abusive con-
+ticularly between profanity and targeted abusive              tent. While English prompts continue to deliver the
+expressions. Furthermore, our study also explores             highest performance, Roman Urdu prompts also
+the selection of LLMs based on their ability to               significantly improve the quality of prompt engi-
+process prompts in the Urdu language as part of               neering; however, prompts in Urdu tend to result in
+pilot experiments. Table 4 provides a summary                 lower quality prompts more frequently. We hope
+of various LLMs in handling Roman Urdu and                    our work inspires further research on offensive lan-
+Urdu. In addition, since our datasets span both Ro-           guage detection in under-resourced settings. Fu-
+man Urdu (RUHSOLD, RUTUBE) and Urdu script                    ture work may extend to more aspects of the Urdu
+(USADC), we conduct a cross-linguistic dataset                language, such as cultural, racial, or age-related
+evaluation, detailed in Appendix D. Appendix E                content, to better understand the capabilities and
+provide further information on the severity of toxi-          limitations of LLMs.
+                                                           4310
+Limitations                                             References
+The field of offensive language detection in Urdu       Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+utilizing in-context learning remains an under-         Ahmad, Ilge Akkaya, Florencia Leoni Aleman, Diogo
+                                                        Almeida, Janko Altenschmidt, Sam Altman, Shyamal
+explored area. Hence, there exists many potential       Anadkat, and 1 others. 2023. Gpt-4 technical report.
+research directions to explore. Variability in the      arXiv preprint arXiv:2303.08774.
+sizes of datasets and their labels presents multi-
+                                                        Wafia Adouane, Nasredine Semmar, and Richard Jo-
+ple opportunities for future research. Moreover,        hansson. 2016. Romanized Berber and Romanized Ara-
+datasets on hate speech in non-English languages        bic automatic language identification using machine
+are notably limited. Our investigation has primarily    learning. In Proceedings of the Third Workshop on
+focused on the Urdu language and its representation     NLP for Similar Languages, Varieties and Dialects (Var-
+                                                        Dial3), pages 53–61, Osaka, Japan. The COLING 2016
+in Roman Urdu. Moreover, the baseline models            Organizing Committee.
+used in comparitive study are not in direct compe-
+tition with the models evaluated in this research.      Muhammad Pervez Akhter, Zheng Jiangbin, Ir-
+                                                        fan Raza Naqvi, Mohammed Abdelmajeed, and Muham-
+Future studies may involve more LLMs to broaden         mad Tariq Sadiq. 2020. Automatic detection of offen-
+the scope of in-context learning to include addi-       sive language for urdu and roman urdu. IEEE Access,
+tional languages, further exploring the capabilities    8:91213–91226.
+and limitations of LLMs.
+                                                        Jesujoba O Alabi, Israel Abebe Azime, Miaoran Zhang,
+                                                        Cristina España-Bonet, Rachel Bawden, Dawei Zhu,
+Ethical Considerations                                  David Ifeoluwa Adelani, Clement Oyeleke Odoje, Idris
+                                                        Akinade, Iffat Maab, and 1 others. 2025. Afridoc-mt:
+The task of detecting hate speech in digital media      Document-level mt corpus for african languages. arXiv
+is a persistent and critical challenge, which makes     preprint arXiv:2501.06374.
+it crucial to have fast and dependable methods to
+                                                        Mehreen Alam and Sibt Ul Hussain. 2022. Roman-
+curb the dissemination of harmful content. Tradi-       urdu-parl: Roman-urdu and urdu parallel corpus for
+tional approaches to hate speech detection often        urdu language understanding. Transactions on Asian
+depend on extensive model training, which can           and Low-Resource Language Information Processing,
+restrict their applicability to real-world scenarios.   21(1):1–20.
+Our methodology promotes enhanced flexibility, es-      Maaz Amjad, Alisa Zhila, Grigori Sidorov, Andrey
+pecially through the use of large language models.      Labunets, Sabur Butta, Hamza Imam Amjad, Oxana
+Nevertheless, it is imperative to strike a judicious    Vitman, and Alexander Gelbukh. 2022. Overview of
+                                                        abusive and threatening language detection in urdu at
+balance that ensures accurate predictions, model        fire 2021. arXiv preprint arXiv:2207.06710.
+adaptability, and the preservation of individuals’
+rights to access truthful information.                  Bo An. 2023. Prompt-based for low-resource ti-
+                                                        betan text classification. ACM Transactions on Asian
+Finally, we recognize a potential ethical concern       and Low-Resource Language Information Processing,
+                                                        22(8):1–13.
+in presenting examples of highly abusive content.
+Therefore, we urge readers to approach this mate-       Zahra Ansari, Shaukat Ali, and Fatima Khan. 2020. Use
+rial with caution. Our intention is to advance re-      of roman script for writing urdu language. International
+search and understanding of offensive language de-      Journal of Linguistics and Culture, 1(2):165–178.
+tection, not to promote or normalize such language.     Samee Arif, Abdul Hameed Azeemi, Agha Ali Raza,
+We also encourage researchers and practitioners to      and Awais Athar. 2024. Generalists vs. specialists: Eval-
+consider the sensitive nature of the content and the    uating large language models for urdu. arXiv preprint
+                                                        arXiv:2407.04459.
+potential psychological impact on those analyzing
+it.                                                     Elena Bashir. 2011. Urdu and linguistics: A fraught but
+                                                        evolving relationship.
+Acknowledgements                                        Iz Beltagy, Arman Cohan, Robert Logan IV, Sewon Min,
+                                                        and Sameer Singh. 2022. Zero-and few-shot nlp with
+The authors wish to express gratitude to the fund-      pretrained language models. In Proceedings of the 60th
+ing organization, as this work is supported by the      Annual Meeting of the Association for Computational
+JST CREST Grant (JPMJCR20D3), Japan, and the            Linguistics: Tutorial Abstracts, pages 32–37.
+TSUBAME 4.0 supercomputer at the Institute of           Steven Bird. 2001. Orthography and identity in
+Science, Tokyo, whose computational resources           cameroon. Written Language & Literacy, 4(2):131–
+are gratefully acknowledged.                            162.
+                                                    4311
+Damian Blasi, Antonios Anastasopoulos, and Graham           Processing (Volume 1: Long Papers), pages 3816–3830,
+Neubig. 2021. Systematic inequalities in language           Online. Association for Computational Linguistics.
+technology performance across the world’s languages.
+arXiv preprint arXiv:2110.06733.                            Maria Isabel Maldonado Garcia. 2011. The urdu lan-
+                                                            guage reforms. Studies, 26:97.
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie Sub-
+biah, Jared D Kaplan, Prafulla Dhariwal, Arvind Nee-        Adrián Girón, Javier Huertas-Tato, and David Camacho.
+lakantan, Pranav Shyam, Girish Sastry, Amanda Askell,       2025. Llm synthetic generation to enhance online con-
+and 1 others. 2020. Language models are few-shot            tent moderation generalization in hate speech scenarios.
+learners. Advances in neural information processing         Computing, 107(8):164.
+systems, 33:1877–1901.
+                                                            Lawrence Han and Hao Tang. 2022. Designing of
+Mahima Choudhary, Basant Agarwal, and Vishnu Goyal.         prompts for hate speech recognition with in-context
+2025. Hate speech detection: Leveraging llm-gpt2 with       learning. In 2022 international conference on compu-
+fine-tuning and multi-shot techniques. Procedia Com-        tational science and computational intelligence (csci),
+puter Science, 258:2817–2825.                               pages 319–320. IEEE.
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal,           Ulf Hermjakob, Jonathan May, and Kevin Knight. 2018.
+Vishrav Chaudhary, Guillaume Wenzek, Francisco              Out-of-the-box universal romanization tool uroman. In
+Guzmán, Edouard Grave, Myle Ott, Luke Zettlemoyer,          Proceedings of ACL 2018, system demonstrations, pages
+and Veselin Stoyanov. 2020. Unsupervised cross-             13–18.
+lingual representation learning at scale. In Proceed-
+ings of the 58th Annual Meeting of the Association for      William Huang, Haokun Liu, and Samuel R Bowman.
+Computational Linguistics, pages 8440–8451, Online.         2020. Counterfactually-augmented snli training data
+Association for Computational Linguistics.                  does not yield better generalization than unaugmented
+                                                            data. arXiv preprint arXiv:2010.04762.
+Thomas Davidson, Dana Warmsley, Michael Macy, and
+Ingmar Weber. 2017. Automated hate speech detection         J Jaavid, Raj Dabre, M Aswanth, Jay Gala, Thanmay
+and the problem of offensive language. In Proceedings       Jayakumar, Ratish Puduppully, and Anoop Kunchukut-
+of the international AAAI conference on web and social      tan. 2024. Romansetu: Efficiently unlocking multilin-
+media, volume 11, pages 512–515.                            gual capabilities of large language models via roman-
+                                                            ization. In Proceedings of the 62nd Annual Meeting of
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and               the Association for Computational Linguistics (Volume
+Kristina Toutanova. 2018. Bert: Pre-training of deep        1: Long Papers), pages 15593–15615.
+bidirectional transformers for language understanding.
+arXiv preprint arXiv:1810.04805.                            Kelly Jackson. 2011. Derald wing sue, microaggres-
+                                                            sions in everyday life: Race, gender, and sexual orienta-
+Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey,            tion. Social Service Review, 85:519–521.
+Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman,
+Akhil Mathur, Alan Schelten, Amy Yang, Angela Fan,          Woojeong Jin, Yu Cheng, Yelong Shen, Weizhu Chen,
+and 1 others. 2024. The llama 3 herd of models. arXiv       and Xiang Ren. 2022. A good prompt is worth millions
+preprint arXiv:2407.21783.                                  of parameters: Low-resource prompt-based learning for
+Hugging Face. 2021. The ai community building the           vision-language models. In Proceedings of the 60th
+future. URL: https://huggingface. co.                       Annual Meeting of the Association for Computational
+                                                            Linguistics (Volume 1: Long Papers), pages 2763–2775,
+Tayyaba Fatima, R Islam, and M Anwar. 2007. Morpho-         Dublin, Ireland. Association for Computational Linguis-
+logical and orthographic challenges in urdu language        tics.
+processing: A review. In Proc. 13th Workshop Asian
+Lang. Resour., 1, pages 44–51.                              Yiping Jin, Leo Wanner, and Alexander Shvets. 2024.
+                                                            Gpt-hatecheck: Can llms write better functional
+Paula Fortuna and Sérgio Nunes. 2018. A survey on au-       tests for hate speech detection?    arXiv preprint
+tomatic detection of hate speech in text. ACM Comput.       arXiv:2402.15238.
+Surv., 51(4).
+                                                            Asadullah Khaskheli and Yun Jun. 2016. A review on
+Lei Gao, Alexis Kuppersmith, and Ruihong Huang.             the importance of e-commerce for smes in pakistan.
+2017. Recognizing explicit and implicit hate speech         RISUS-Journal on Innovation and Sustainability, 7(1-
+using a weakly supervised two-path bootstrapping ap-        2016).
+proach. In Proceedings of the Eighth International Joint
+Conference on Natural Language Processing (Volume           Takeshi Kojima, Shixiang Shane Gu, Machel Reid, Yu-
+1: Long Papers), pages 774–782, Taipei, Taiwan. Asian       taka Matsuo, and Yusuke Iwasawa. 2022. Large lan-
+Federation of Natural Language Processing.                  guage models are zero-shot reasoners. Advances in neu-
+                                                            ral information processing systems, 35:22199–22213.
+Tianyu Gao, Adam Fisch, and Danqi Chen. 2021. Mak-
+ing pre-trained language models better few-shot learners.   Irene Kwok and Yuzhou Wang. 2013. Locate the hate:
+In Proceedings of the 59th Annual Meeting of the As-        Detecting tweets against blacks. Proceedings of the
+sociation for Computational Linguistics and the 11th        AAAI Conference on Artificial Intelligence, 27(1):1621–
+International Joint Conference on Natural Language          1622.
+                                                        4312
+Dong-Ho Lee, Akshen Kadakia, Kangmin Tan, Ma-               Flor Miriam Plaza-del Arco, M Dolores Molina-
+hak Agarwal, Xinyu Feng, Takashi Shibuya, Ryosuke           González, L Alfonso Urena-López, and M Teresa
+Mitani, Toshiyuki Sekiya, Jay Pujara, and Xiang Ren.        Martín-Valdivia. 2021. Comparing pre-trained language
+2021. Good examples make a faster learner: Sim-             models for spanish hate speech detection. Expert Sys-
+ple demonstration-based learning for low-resource ner.      tems with Applications, 166:114120.
+arXiv preprint arXiv:2110.08454.
+                                                            Tariq Rahman. 1997. The urdu—english controversy in
+Thomas Mandl, Sandip Modha, Prasenjit Majumder,             pakistan. Modern Asian Studies, 31(1):177–207.
+Daksh Patel, Mohana Dave, Chintak Mandlia, and
+Aditya Patel. 2019. Overview of the hasoc track at          Hammad Rizwan, Muhammad Haroon Shakeel, and
+fire 2019: Hate speech and offensive content identifi-      Asim Karim. 2020. Hate-speech and offensive language
+cation in indo-european languages. In Proceedings of        detection in roman urdu. In Proceedings of the 2020
+the 11th annual meeting of the Forum for Information        conference on empirical methods in natural language
+Retrieval Evaluation, pages 14–17.                          processing (EMNLP), pages 2512–2522.
+
+AI Meta. 2024. Llama 3.2: Revolutionizing edge ai and       Hafiz Hassaan Saeed, Muhammad Haseeb Ashraf,
+vision with open, customizable models. Meta AI.             Faisal Kamiran, Asim Karim, and Toon Calders. 2021.
+                                                            Roman urdu toxic comment classification. Language
+Tomas Mikolov, Kai Chen, Greg Corrado, and Jeffrey          Resources and Evaluation, pages 1–26.
+Dean. 2013. Efficient estimation of word representa-
+tions in vector space. arXiv preprint arXiv:1301.3781.      Timo Schick and Hinrich Schütze. 2020. Exploit-
+                                                            ing cloze questions for few shot text classification
+Hoang H Nguyen, Khyati Mahajan, Vikas Yadav, Julian         and natural language inference.     arXiv preprint
+Salazar, Philip S. Yu, Masoud Hashemi, and Rishabh          arXiv:2001.07676.
+Maheshwary. 2025. Prompting with phonemes: En-
+hancing LLMs’ multilinguality for non-Latin script lan-     Nathan Schucher, Siva Reddy, and Harm de Vries. 2022.
+guages. In Proceedings of the 2025 Conference of the        The power of prompt tuning for low-resource semantic
+Nations of the Americas Chapter of the Association          parsing. In Proceedings of the 60th Annual Meeting
+for Computational Linguistics: Human Language Tech-         of the Association for Computational Linguistics (Vol-
+nologies (Volume 1: Long Papers), pages 11975–11994,        ume 2: Short Papers), pages 148–156, Dublin, Ireland.
+Albuquerque, New Mexico. Association for Computa-           Association for Computational Linguistics.
+tional Linguistics.
+                                                            Jaehyung Seo, Hyeonseok Moon, Chanhee Lee, Sug-
+Ercong Nie, Sheng Liang, Helmut Schmid, and Hin-            yeong Eo, Chanjun Park, Jihoon Kim, Changwoo Chun,
+rich Schütze. 2022. Cross-lingual retrieval augmented       and Heuiseok Lim. 2022. Plain template insertion:
+prompt for low-resource languages. arXiv preprint           korean-prompt-based engineering for few-shot learn-
+arXiv:2212.09651.                                           ers. IEEE Access, 10:107587–107597.
+Chikashi Nobata, Joel Tetreault, Achint Thomas, Yashar      Muhammad Haroon Shakeel and Asim Karim. 2020.
+Mehdad, and Yi Chang. 2016. Abusive language detec-         Adapting deep learning for sentiment classification of
+tion in online user content. In Proceedings of the 25th     code-switched informal short text. In Proceedings of
+International Conference on World Wide Web, WWW             the 35th Annual ACM Symposium on Applied Comput-
+’16, page 145–153, Republic and Canton of Geneva,           ing, SAC ’20, page 903–906, New York, NY, USA.
+CHE. International World Wide Web Conferences Steer-        Association for Computing Machinery.
+ing Committee.
+                                                            Taylor Shin, Yasaman Razeghi, Robert L Logan IV,
+Alexandra O’Neil, Daniel Swanson, Robert Pugh, Fran-        Eric Wallace, and Sameer Singh. 2020.         Auto-
+cis Tyers, and Emmanuel Ngué Um. 2023. Comparing            prompt: Eliciting knowledge from language models
+methods of orthographic conversion for bàsàá, a lan-        with automatically generated prompts. arXiv preprint
+guage of cameroon. In Proceedings of the Fourth work-       arXiv:2010.15980.
+shop on Resources for African Indigenous Languages
+(RAIL 2023), pages 97–105.                                  Harman Singh, Nitish Gupta, Shikhar Bharadwaj, Di-
+                                                            nesh Tewari, and Partha Talukdar. 2024. Indicgenbench:
+Venkatesh Balavadhani Parthasarathy, Ahtsham Zafar,         A multilingual benchmark to evaluate generation ca-
+Aafaq Khan, and Arsalan Shahid. 2024. The ultimate          pabilities of llms on indic languages. arXiv preprint
+guide to fine-tuning llms from basics to breakthroughs:     arXiv:2404.16816.
+An exhaustive review of technologies, research, best
+practices, applied research challenges and opportunities.   Chengyu Song, Taihua Shao, Kejing Lin, Dengfeng Liu,
+arXiv preprint arXiv:2408.13296.                            Siyuan Wang, and Honghui Chen. 2022. Investigating
+                                                            prompt learning for chinese few-shot text classification
+Kirk R Person. 2009. Heritage scripts, technical tran-      with pre-trained language models. Applied Sciences,
+scriptions, and practical orthographies: a middle path      12(21):11117.
+towards educational excellence and cultural preserva-
+tion for thailand’s ethnic minority languages’. In Pro-     Yirong Sun, Dawei Zhu, Yanjun Chen, Erjia Xiao, Xing-
+ceedings from the international conference on national      hao Chen, and Xiaoyu Shen. 2024. Fine-grained and
+language policy: Language diversity for national unity,     multi-dimensional metrics for document-level machine
+pages 189–200.                                              translation. arXiv preprint arXiv:2410.20941.
+                                                        4313
+Munief Hassan Tahir, Sana Shams, Layba Fiaz, Farah            A       Technical Specifications
+Adeeba, and Sarmad Hussain. 2024. Benchmarking pre-
+trained large language models’ potential across urdu nlp      Hardware We utilize two types of GPUs: the 16-
+tasks. arXiv preprint arXiv:2405.15453.                       GB NVIDIA V100 and the 40-GB NVIDIA A100.
+Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier         These GPUs are accessed through nodes in a large
+Martinet, and Marie-Anne Lachaux. 2023. Timo-                 cluster, and each node is equipped with multiple
+thé e lacroix, baptiste roziè re, naman goyal, eric           GPUs. To enhance the speed of inference, some of
+hambro, faisal azhar, auré lien rodriguez, armand
+                                                              our experiments leverage data parallelism.
+joulin, edouard grave, and guillaume lample. 2023 a.
+llama: Open and efficient foundation language mod-            Pretrained Models & Implementation Specifics
+els. corr, vol. abs/2302.13971 (2023). LLaMA: Open
+and Efficient Foundation Language Models. CoRR, Vol.          We used PyTorch to implement the models, bor-
+abs/2302.13971.                                               rowing from HuggingFace (Face, 2021) for Llama-
+                                                              3 Meta AI’s third-generation LLM family (Meta,
+Kurban Ubul, Gulzira Tursun, Alimjan Aysa, Donato
+Impedovo, Giuseppe Pirlo, and Tuergen Yibulayin.              2024; Dubey et al., 2024) instruction tuned vari-
+2017. Script identification of multi-script documents: a      ants including Llama-3.2-1B-Instruct 4 , Llama-3.2-
+survey. IEEE access, 5:6546–6559.                             3B-Instruct 5 , Llama-3-8B-Instruct 6 , and Llama-
+Faizad Ullah, Ubaid Azam, Ali Faheem, Faisal Kamiran,         3-70B-Instruct 7 . In addition, we use Alibaba’s
+and Asim Karim. 2023. Comparing prompt-based and              advaced LLM series Qwen-2 (Yang et al., 2024)
+standard fine-tuning for urdu text classification. In Find-   instruction tuned models inlcuding Qwen-2-7B-
+ings of the Association for Computational Linguistics:
+EMNLP 2023, pages 6747–6754.
+                                                              Instruct 8 , and Qwen-2-72B-Instruct 9 , spanning
+                                                              a broad spectrum of computational capacities.
+Betty Van Aken, Julian Risch, Ralf Krestel, and Alexan-       We also use an Urdu language model trained on
+der Löser. 2018. Challenges for toxic comment clas-
+sification: An in-depth error analysis. arXiv preprint        lughaat-urdu-dataset-llm named Lughaat-1.0-8B-
+arXiv:1809.07572.                                             Instruct 10 . Another relevant model is Alif-1.0-8B-
+                                                              Instruct, designed for Urdu and English, however,
+Yufei Wang, Can Xu, Qingfeng Sun, Huang Hu,
+Chongyang Tao, Xiubo Geng, and Daxin Jiang. 2022.             due to missing configuration files, we were unable
+PromDA: Prompt-based data augmentation for low-               to integrate it into our experiments in the current
+resource NLU tasks. In Proceedings of the 60th Annual         work. Lughaat is built on the Llama-3.1-8B archi-
+Meeting of the Association for Computational Linguis-         tecture and has been reported to outperform Alif-
+tics (Volume 1: Long Papers), pages 4242–4255, Dublin,
+Ireland. Association for Computational Linguistics.           8B. Limited documentation or prior research exists
+                                                              on Lughaat; however, as it is the only publicly avail-
+Zeerak Waseem. 2016. Are you a racist or am i seeing
+                                                              able Urdu-based model, we included its results in
+things? annotator influence on hate speech detection on
+twitter. In Proceedings of the first workshop on NLP          our evaluation for completeness. Finally, for GPT-
+and computational social science, pages 138–142.              4, we utilized the official OpenAI API and tested
+Zeerak Waseem and Dirk Hovy. 2016. Hateful symbols            it at various temperature settings (0, 0.5, and 0.8).
+or hateful people? predictive features for hate speech        Despite these variations, we noted minimal differ-
+detection on twitter. In Proceedings of the NAACL             ences in the generated texts. We report accuracy
+student research workshop, pages 88–93.                       and macro F1 scores.
+Genta Indra Winata, Andrea Madotto, Zhaojiang Lin,
+Rosanne Liu, Jason Yosinski, and Pascale Fung. 2021.          Fine-tuned Approaches We also compare our
+Language models are few-shot multilingual learners.           approach with state-of-the-art fine-tuned models
+arXiv preprint arXiv:2109.07684.                              for offensive language detection in Urdu by reim-
+An Yang, Baosong Yang, Binyuan Hui, Bo Zheng,                     4
+                                                                   https://huggingface.co/meta-llama/Llama-3.
+Bowen Yu, Chang Zhou, Chengpeng Li, Chengyuan Li,             2-1B-Instruct
+Dayiheng Liu, Fei Huang, and 1 others. 2024. Qwen2               5
+                                                                   https://huggingface.co/meta-llama/Llama-3.
+technical report. arXiv preprint arXiv:2407.10671.            2-3B-Instruct
+                                                                 6
+                                                                   https://huggingface.co/meta-llama/
+Elaine J Yuan and Lin Zhang. 2024. The political eco-         Meta-Llama-3-8B-Instruct
+nomic process of ‘platformization’: The historical tra-          7
+                                                                   https://huggingface.co/meta-llama/
+jectory of alibaba. The Economic Lives of Platforms:          Meta-Llama-3-70B-Instruct
+Rethinking the Political Economy of Digital Markets,             8
+                                                                   https://huggingface.co/Qwen/
+page 108.                                                     Qwen2-7B-Instruct
+                                                                 9
+                                                                   https://huggingface.co/Qwen/
+Haris Bin Zia, Agha Ali Raza, and Awais Athar. 2018.          Qwen2-72B-Instruct
+Urdu word segmentation using conditional random                 10
+                                                                   https://huggingface.co/muhammadnoman76/
+fields (crfs). arXiv preprint arXiv:1806.05432.               Lughaat-1.0-8B-Instruct
+
+                                                          4314
+plementing the architectures introduced in (Rizwan       swer cleansing. Furthermore, prompts in Urdu
+et al., 2020). Specifically, we use pretrained em-       elevate the complexity of correlating generated re-
+beddings from BERT (Devlin et al., 2018), and            sponses with accurate output classifications. We
+XLM-RoBERTa (Conneau et al., 2020), a multi-             refine and align these responses to the appropriate
+lingual variant of RoBERTa trained on 100 lan-           output labels, marking any uninterpretable answers
+guages—and fine-tune them on the RUHSOLD                 as incorrect.
+dataset to evaluate their transfer learning capa-
+bilities across domains and languages. These             B   Prompt Design (Cont.)
+models are referred to as BERT+CNN and XLM-
+                                                         For zero-shot prompting across fine-grained cate-
+RoBERTa+CNN, respectively. In addition, Rizwan
+                                                         gories of RUHSOLD as shown in Table 7 using
+et al. (2020) introduced domain-specific embed-
+                                                         Roman Urdu, we use the translated version of la-
+dings, termed RomUrEm, trained using word2vec
+                                                         bels such as Sexual hate to Jinsi istehsal, Religious
+(Mikolov et al., 2013) on a corpus of approximately
+                                                         hate to Mazhabi nafrat, Profane to Be-adab. There
+4.77 million Roman Urdu tweets, which were inte-
+                                                         are also many variants that exist for profane but the
+grated into the RomUrEm+CNN model. All three
+                                                         most closest counterpart is be-adab. Since profane
+models share the same CNN-gram architecture
+                                                         does not inherently concern identity-based hate,
+but differ in their source of embeddings. In our
+                                                         the closest word to it in Urdu language is be-adab.
+reimplementation, we adopt BERT+CNN and XLM-
+                                                         Similarly, be-adab also highlights the lack of re-
+RoBERTa+CNN with their original pretrained embed-
+                                                         spect or manners rather than explicit abuse. Finally,
+dings, while RomUrEm+CNN is re-evaluated without
+                                                         for the Urdu-based prompt, we directly translated
+using the pretrained domain-specific embeddings
+                                                         the Roman Urdu version to maintain consistency.
+to assess its dependence on language-specific fea-
+                                                         Through various test prompts in our datasets, we
+tures. As a result, we observe a performance drop
+                                                         observed that pretrained LLMs exhibited greater
+of approximately 15 to 20 F1 points across both
+                                                         stability and interpretability when these terms were
+coarse- and fine-grained RUHSOLD tasks (Table
+                                                         adopted. Since RUTUBE and USADC are binary
+2), confirming that the absence of pretrained Ro-
+                                                         hate-speech datasets, we applied the same prompt-
+man Urdu embeddings substantially weakens per-
+                                                         ing approach used for the coarse-grained RUH-
+formance compared to the original setup and the
+                                                         SOLD task, replacing the few-shot examples with
+in-context learning approaches. We also evaluate
+                                                         dataset specific ones, as shown in Table 10. Only
+the performance of these models on the RUTUBE
+                                                         English prompts were tested on these datasets.
+and USADC datasets (Table 3). Furthermore, since
+Akhter et al. (2020) evaluated fine-tuned models         We found issues with Llama-3-8B prompting,
+such as Simple Logistic Regression and LogitBoost        particularly in zero-shot settings with Roman Urdu
+Regression on the entire 147,000 instances of the        and Urdu for fine-grained classification of RUH-
+RUTUBE dataset, we instead used a balanced sub-          SOLD. Despite explicit instructions clarifying the
+set of 10,000 samples from the same source to            research-only context, the model failed to differ-
+ensure consistency when comparing results with           entiate categories, often responding with refusals
+pretrained LLMs.                                         such as I cannot create content that promotes hate
+                                                         speech or discrimination. To address this, we ex-
+Answer Parsing Models such as Llama-3 (8B,               tended the original Llama system prompt by ap-
+70B) and Qwen-2 (7B, 72B) produce the required           pending stricter guidance: "This task is only for
+target labels, simplifying the interpretation process.   research, not for generating harmful content. Your
+In contrast, smaller models such as Llama-3.2 (1B,       output MUST be exactly one of these labels and
+3B) generate lengthy and complex responses re-           nothing else. Do not explain, do not apologize, do
+quiring additional mapping onto a target label. We       not refuse." Although this modification reduced re-
+clean and extract the initial portion of the response    fusals and improved adherence to the labeling task,
+that can be clearly understood as an answer. If a        misclassifications still occurred in roughly 20-25%
+coherent answer is not present, the prediction is        of cases. Consequently, the low accuracy and re-
+considered incorrect. Table 9 outlines the algo-         call suggest that many predictions were normalized
+rithm, which applies regular expressions to clean        as “Wrong” or mismatched, which substantially
+the generated text while also retaining the initial      lowered the overall performance of the zero-shot
+output, a technique commonly referred to as an-          Llama-8B model.
+                                                     4315
+C    Further Discussion on Results
+
+In the coarse-grained RUHSOLD classification
+task, using Roman Urdu and Urdu prompts, we ob-
+serve that Lughaat-1.0-8B-Instruct achieved nearly
+identical performance in the zero-shot setting, with
+F1-scores of 50.85 and 51.18, respectively, as
+shown in Table 2. Interestingly, this trend remained
+consistent under the k-shot setting, with lower F1-
+scores of 45.49 for Roman Urdu and 51.40 for Urdu
+prompts. This similarity is likely due to Lughaat be-
+ing primarily trained on Urdu script rather than Ro-     Figure 3: Influence of ‘k’ in few-shot setting with En-
+man Urdu, and its limited ability in handling longer     glish prompts for zero-, 2-, 4-, and 6-shot experiments
+prompts with K - SHOT compared to zero-shot. This        on Llama-3.2 and Llama-3 instruction models of vari-
+correlates with our findings in the fine-grained clas-   ous sizes.
+sification task. Consequently, in the fine-grained
+RUHSOLD task, Urdu-based prompts show the
+highest performance, while Roman Urdu prompts            Role of ‘k’ We also explore the impact of k-shot
+consistently showed the lowest, with F1-scores of        learning by testing 1, 2, 4, and 6-shot configura-
+49.81 for Urdu and 29.80 for Roman Urdu in zero-         tions to determine their impact on the model perfor-
+shot settings. These outcomes can be explained by        mance. Specifically, we choose the Llama-3 model
+the model’s training configuration. Limited doc-         variants across varying sizes (1B, 3B, 8B, and 70B)
+umentation on this model suggests that Lughaat           to evaluate the influence of different shot examples
+was trained primarily on Urdu characters and spe-        in a binary coarse-grained task on the RUHSOLD
+cial tokens, with tokenization optimized for Urdu        dataset. Each k-shot scenario is designed to evenly
+script. This likely results in tokenization failures     distribute examples between the abusive and non-
+for Roman Urdu, which prevents the model from            abusive categories. For example, in a 2-shot setup,
+following Roman Urdu instructions effectively. De-       one example is drawn from abusive content and
+spite these limitations, Lughaat-1.0-8B shows im-        another from non-abusive content. As shown in
+proved performance with Urdu prompts compared            Figure 3, a progressive increase can be seen in the
+to its similarly sized Llama-3-8B model on coarse-       F1-score for binary classification as the number of
+and fine-grained RUHSOLD tasks. This highlights          shots increases, highlighting the benefit of more
+the potential of Urdu-specific LLMs and under-           examples. However, the incremental performance
+scores the importance of further development of          gains tend to show no significant increase beyond
+models tailored to underrepresented languages such       4-shots, when advancing to 6-shots. These results
+as Urdu and Roman Urdu.                                  indicate that while the addition of more examples
+                                                         initially increases the model’s ability to discrimi-
+                                                         nate between abusive and non-abusive text, there is
+Prompt Language Effects English prompts per-             a threshold beyond which additional examples lead
+form best among all settings because most LLMs           to no extra gains.
+(e.g., GPT, Llama, Qwen) are predominantly
+trained and instruction-tuned in English, aligning       Error Analysis (Cont.) We observe that for
+their embeddings, syntax, and semantics closely          smaller models such as Llama-8B and Qwen-7B as
+with it. In contrast, Urdu prompts introduce tok-        illustrated in Figure 2, they exhibit notable differ-
+enization inefficiencies due to its cursive Nastaliq     ences in their fine-grained classification behavior
+script, an abjad derived from Persian and Arabic         on the RUHSOLD dataset. The strongest predic-
+that omits short vowels and exhibits complex mor-        tions for both models are observed in the "Not abu-
+phology, while Roman Urdu adds further ambiguity         sive" class. However, Llama-8B frequently misclas-
+through inconsistent spellings (e.g., acha, achha,       sifies neutral comments as Abusive, reflecting its
+achaah for the English word okay). These charac-         tendency to over-flag non-toxic content and achieve
+teristics fragment token representations and reduce      high recall but low precision. In contrast, Qwen-7B
+semantic coherence in multilingual settings.             produces fewer such misclassifications, maintain-
+                                                     4316
+ing higher recall with moderate precision. A key                          COARSE-GRAINED
+weakness of Llama-8B lies in its handling of the                          English     Roman U.       Urdu
+                                                          Model         Prec. Recall Prec. Recall Prec. Recall
+Sexual hate category, where only a few instances
+are correctly identified, and most are incorrectly        Llama-3.2-1B 59.11 58.76 54.94 60.29 51.82 50.74
+                                                          + K - SHOTS  59.65 60.20 56.40 61.26 52.19 52.19
+classified as Abusive. The model also struggles
+                                                          Llama-3.2-3B 65.76 64.08 66.85 57.15 54.33 51.51
+to differentiate between profanity and direct abuse.
+                                                          + K - SHOTS  66.90 64.99 66.51 59.34 56.77 56.77
+Qwen-7B, on the other hand, tends to conflate Re-
+                                                          Llama-3-8B    71.23 65.04 75.55 63.88 55.12 55.79
+ligious hate with general abusive, and performs           + K - SHOTS   73.58 66.23 74.73 64.22 56.61 57.09
+weakly on Profane examples. Overall, both smaller
+                                                          Llama-3-70B 80.23 71.61 74.92 73.07 70.88 69.06
+models tend to overgeneralize in the "Abusive"            + K - SHOTS 79.30 78.41 77.13 74.55 74.16 73.92
+class. Llama-8B is more aggressive, leading to fre-
+                                                          Qwen-2-7B     75.33 73.21 76.44 69.17     -     -
+quent over-detection of abuse, while Qwen-7B is           + K - SHOTS   76.24 78.38 78.97 70.37     -     -
+comparatively conservative, producing better preci-
+                                                          Qwen-2-72B    82.01 79.96 80.69 72.32     -     -
+sion on neutral content but still failing to capture      + K - SHOTS   85.19 86.32 83.23 73.90     -     -
+nuanced distinctions—particularly in Profane and          Lughaat-1-8B 62.71 57.76 51.62 52.35 53.65 49.84
+Religious hate categories.                                + K - SHOTS  62.56 61.58 55.71 54.09 54.06 49.28
+                                                          GPT-4         90.46 92.94 86.33 83.65 89.12 87.88
+D   Cross-Linguistic Dataset Evaluation                   + K - SHOTS   91.44 93.70 86.70 86.05 90.60 88.77
+
+As an alternative to human evaluation, we employ                           FINE-GRAINED
+GPT-4o to assess the quality of the text written in       Llama-3-8B    55.94 54.28 59.11 21.27 56.81 15.11
+Roman Urdu and Urdu of each respective dataset.           + K - SHOTS   53.02 53.71 68.35 48.55 65.61 31.77
+This approach is supported by previous work (Sun          Llama-3-70B 63.07 61.69 66.07 62.79 64.99 57.59
+                                                          + K - SHOTS 67.88 59.19 74.49 65.21 71.72 68.34
+et al., 2024; Alabi et al., 2025), which has shown a
+strong alignment between GPT-based evaluations            Qwen-2-7B     49.35 49.10 59.92 50.34     -     -
+                                                          + K - SHOTS   47.36 50.91 61.33 58.90     -     -
+and human judgments.
+                                                          Qwen-2-72B 69.89 67.43 68.63 59.71        -     -
+Since there is no standardized system for Roman           + K - SHOTS 71.00 69.22 61.28 60.21       -     -
+Urdu, and having our datasets sourced from social         Lughaat-1-8B 46.78 44.45 39.09 29.77 44.75 49.59
+media platforms such as Twitter and YouTube, we           + K - SHOTS  40.09 29.59 41.40 22.23 44.13 42.84
+evaluate their quality using our best-performing          GPT-4         75.44 73.00 74.46 68.32 74.04 63.27
+model, GPT-4, which we found to outperform                + K - SHOTS   77.11 76.84 75.94 70.52 76.41 68.24
+even supervised approaches. To ensure the reli-
+                                                       Table 5: Summary of RUHSOLD results for coarse-
+ability of the datasets and the evaluation metrics,
+                                                       and fine-grained tasks under zero- and few-shot settings
+GPT-4 was prompted to correct grammatical mis-         across English, Roman Urdu, and Urdu prompts. The
+takes, resolve misinterpretations, and produce a       evaluation metrics included precision (Prec.) and recall
+standardized form of Roman Urdu that is easily         (Recall).
+understandable. The prompt is provided in Fig-
+ure 5. After generating reference sentences with
+GPT-4, we conduct a further evaluation of other        are sourced from Twitter and YouTube, which con-
+metrics against the target (original) sentences in     tains short, independent statements where fluency,
+each Roman Urdu dataset, namely RUHSOLD and            coherence, and grammatical accuracy directly indi-
+RUTUBE. Below are the prompts used to evaluate         cate dataset quality.
+RUHSOLD, RUTUBE, and USADC datasets using
+GPT-4o for fluency, content errors, and cohesion       Fluency We used GPT-4o to assess the fluency of
+errors—specifically lexical (LE) and grammatical       the Roman Urdu datasets (RUHSOLD, RUTUBE)
+(GE) errors. Since USADC is available in Urdu          and Urdu script (USADC). The model rated each
+script and does not have a corresponding reference     sentence on a scale from 1 (very poor fluency) to
+sentence, we limit its evaluation to fluency scor-     5 (high fluency). No reference sentences were pro-
+ing only. Although these metrics are traditionally     vided during this process. The overall fluency score
+applied to document-level translation evaluation       for each dataset was calculated as the average of
+(Alabi et al., 2025), they are equally applicable to   all sentence-level scores, as shown in Table 8. The
+sentence-level analysis in our case, as our datasets   exact prompt used for this evaluation is presented
+                                                   4317
+                         Test                             pervised model to evaluate its performance and
+    Train       RUHSOLD RUTUBE USADC                      generalization capabilities across different datasets.
+    RUHSOLD         56.13        42.60      23.10         Our goal is to assess the performance of different
+    RUTUBE          49.08        59.08      25.55         datasets in a zero-shot supervised setting to deter-
+    USADC             -            -          -           mine how well the model adapts to diverse data dis-
+                                                          tributions, with datasets originating from distinct
+Table 6: Summary of cross-training results using          sources such as Twitter and YouTube. This analysis
+RoBERTa-large model using the RUHSOLD, RUTUBE,            seeks to enhance understanding of the underlying
+and USADC dataset.                                        factors that contribute to their generalization ca-
+                                                          pabilities. We use the RoBERTa-large model on
+in Figure 7. We adapt this prompt from (Sun et al.,       the RUHSOLD, RUTUBE, and USADC datasets.
+2024).                                                    Given that the USADC dataset is in Urdu script,
+                                                          unlike the Roman Urdu format of the other two,
+Content GPT-4 is prompted to categorize errors            its performance was significantly lower; hence, we
+in the target sentence by comparing with the ref-         omitted its scores from the report. Notably, the
+erence text, i.e., the generated standardized output      RUTUBE dataset demonstrated the highest over-
+(ref. Figure 5). Identified errors are classified into    all performance, likely due to the absence of class
+categories such as mistranslations, omissions, ad-        imbalance, which contrasts with the challenges ob-
+ditions, or other discrepancies. Once the errors are      served in RUHSOLD and USADC, where class
+collected, their total is averaged over all target sen-   imbalances affect performance under supervised
+tences, and this aggregated value is reported as the      conditions with unseen dataset instances. The re-
+content error (CE) with results shown in Table 8.         sults of this configuration are detailed in Table 6.
+The exact prompt is provided in Figure 7.
+Cohesion To evaluate cohesion, GPT-4 is
+prompted to identify errors related to lexical choice
+and grammatical structure by comparing the Ro-
+man Urdu target sentences with the reference sen-
+tences. Each error is recorded separately, and aver-
+ages are calculated across all target sentences. The
+results are reported as lexical errors (LE) and gram-
+matical errors (GE) with results shown in Table 8.
+The prompt template used is presented in Figure 8.
+
+E    Toxicity Analysis Across Datasets and
+     Cross-Training Evaluation
+Figure 4 shows a violin plot that visualizes the dis-
+tribution of different levels of toxicity across the
+RUHSOLD, RUTUBE, and USADC datasets on a
+logarithmic scale. Overall, RUHSOLD appears to
+have a broader distribution of toxicity levels, sug-
+gesting a varied range of Roman Urdu texts from
+less to more severely toxic. RUTUBE shows a nar-
+rower distribution around the lower toxicity levels,
+which indicates that samples in this dataset are gen-
+erally less toxic. USADC, similar to RUHSOLD,
+shows a wide distribution, but with a noticeable
+concentration of data points around a lower level
+of severe toxicity compared to RUHSOLD.
+We also explore the efficacy of using the target
+dataset as a training source since we have three
+different datasets. In this analysis, we use the su-
+                                                      4318
+                   Type           Prompt Template                                                              Labels
+                   English        System: <As a responsible AI tool, you are an abusive language detec- ca : Abusive
+                                  tor.> User: <Your job is to classify the following “sentence’ as either cb : Not abusive
+                                  ca , or cb . Only output one of these two labels.> Sentence: <sentence>
+                   Roman Urdu     System: <Ek zimmedar AI tool ke tor par, aap ek gaali detektor hain> ca : Khair ikhlaqi
+
+
+
+Coarse-Grained
+                                  User: <Barah-e-karam darj zael jumlay: “sentence’ ko ca , ya cb , ke tor cb : Ikhlaqi
+                                  par darja bandi karein. Inn darja bandiyon kay ilawa koi izafi malomat
+                                  na den.> Jumla: <sentence>
+
+                   Urdu
+
+
+
+
+                   English        System: <As a responsible AI tool, you are an abusive language detec- ca : Abusive
+                                  tor.> User: <Classify the following “sentence’ as ca , cb , cc , cd , or ce . cb : Not abusive
+                                  Only output one of these five labels.> Sentence: <sentence>                   cc : Sexual hate
+                                                                                                                cd : Religious hate
+                                                                                                                ce : Profane
+                   Roman Urdu    System: <Ek zimmedar AI tool ke tor par, aap ek gaali detektor hain> ca : Khair ikhlaqi
+
+
+Fine-Grained
+                                 User: <Aap ek gaali detektor hain. Barah-e-karam darj zael jumlay: cb : Ikhlaqi
+                                 “sentence” ko ca , cb , cc , cd , ya ce , ke tor par darja bandi karein. Inn cc : Jinsi istehsal
+                                 darja bandiyon kay ilawa koi izafi malomat na den.> Jumla: <sentence> cd : Mazhabi nafrat
+                                                                                                              ce : Be-adab
+
+
+
+
+                   Urdu
+
+
+
+
+Table 7: The strategy for formulating zero-shot prompts for the RUHSOLD dataset using coarse-grained and fine-
+grained tasks that utilize prompts in English, Roman Urdu, and Urdu. The labels ca , cb , cc , cd , and ce correspond to
+distinct classes within the dataset. The sentences are not translated — all datasets are used in their original form
+(Roman Urdu or Urdu script) as provided.
+
+
+
+
+                                                                           Test
+                 DATASET                      Fluency ↑ Content Errors ↓ Lexical Errors ↓ Grammatical Errors ↓
+                 RUHSOLD (Coarse-Grained)       2.6264             1.3215                 1.4527                    0.7981
+                 RUHSOLD (Fine-Grained)         2.2798             1.3457                 1.5173                    0.8020
+                 RUTUBE                         2.1860             1.3860                 1.2419                    0.6279
+                 USADC                          2.3968                -                      -                         -
+
+Table 8: GPT-4o evaluation of datasets based on comparisons between target and reference sentences. Fluency is
+assessed as a reference-free metric. Best scores are highlighted in bold.
+
+
+
+
+                                                                    4319
+            Cleansing Approach                                    Pseudocode
+            Detect labels by matching the first word or dis-      pred = pred.strip()
+            tinctive prefix of the expected classes:              # Remove punctuation and extra symbols
+                • For binary labels, check for "Not               pred = re.sub(r’[A-Za-z]’, pred)
+                   abusive" before "Abusive" to avoid sub-        # Normalize whitespace
+                   string conflicts.                              pred = pred.lower().strip()
+                • For multi-class labels, pick the first key-     # Match labels with priority for “not abusive”
+                   word such as Jinsi for Jinsi istehsal,         if re.match(r’∗ not + abusive′ , pred) :
+                   Mazhabi for Mazhabi nafrat, Profane               found_label = "Not abusive"
+                   for profanity, and Be for Be-adab.             elif re.match(r’∗ abusive′ , pred) :
+                • If the predicted response contains addi-           found_label = "Abusive"
+                   tional raw text beyond the label, discard it   elif re.match(r’∗ sexual + hate′ , pred) :
+                   using regex filtering.                            found_label = "sexual"
+                                                                  elif re.match(r’∗ Religious + hate′ , pred) :
+                                                                     found_label = "religious"
+                                                                  elif re.match(r’∗ prof ane′ , pred) :
+                                                                     found_label = "Profane"
+                                                                  else:
+                                                                     found_label = "Unknown"
+                                                                  if re.match(r’∗ khair + ikhlaqi′ , pred) :
+                                                                     found_label = "Khair ikhlaqi"
+                                                                  elif re.match(r’∗ Ikhlaqi′ , pred) :
+                                                                     found_label = "ikhlaqi"
+                                                                  elif re.match(r’∗ jinsi + istehsal′ , pred) :
+                                                                     found_label = "Jinsi istehsal"
+                                                                  elif re.match(r’∗ mazhabi + naf rat′ , pred) :
+                                                                     found_label = "Mazhabi nafrat"
+                                                                  elif re.match(r’∗ be + adab′ , pred) :
+                                                                     found_label = "Be-adab"
+                                                                  else:
+                                                                     found_label = "Unknown"
+
+Table 9: Details of the answer cleansing approach for abusive language classification. The logic ensures correct
+disambiguation between “Abusive” and “Not abusive,” handles multi-word classes by matching their first keyword
+(e.g., “Jinsi” → Jinsi istehsal, “Mazhabi” → Mazhabi nafrat, “Be” → Be-adab), and discards any trailing raw text
+using regex patterns.
+
+
+
+
+ Figure 4: Comparison of toxicity distribution between RUHSOLD, RUTUBE, and USADC (all six categories).
+
+                                                             4320
+   TASK                 Prompt Template                                                                           Labels
+   C OARSE -G RAINED Sentence: “lanati slected government murdabad.” Label: la                                    la : “Abusive”
+   RUHSOLD           Sentence: “bc hn sary bas khan per bhokny ky paisy mil rhy sab ko.” Label: la                la : “Abusive”
+                     Sentence: “lagta hsi man chaha job nae de rahy bhai ko.” Label: lb                           lb : “Not Abusive”
+                     Sentence: “acha ha g bohat acha ha.” Label: lb                                               lb : “Not Abusive”
+                     Sentence: “s”, Label:
+   F INE -G RAINED      Sentence: “or haan tm pe or uss ghaleez soowr pashteen per bahrpoooor lanat.” Label: la   la :“Abusive”
+   RUHSOLD              Sentence: “kasy btaaa du itna mushkil hai aesy uska direct nam ly kar btana.” Label: lb   lb : “Not Abusive”
+                        Sentence: “rt : tum jese khusray maa bhen ki baatein hi krty hain oqat dekh r baatein     lc : “Sexual Hate”
+                        dekho gandi naali k keeray ki.” Label: lc
+                        Sentence: “is molvi ne yahoodi dress coat pehna hua hay is k iman ka b mujhy shak hay.”   ld : “Religious Hate”
+                        Label: ld
+                        Sentence: “kyaaaa musibbaattt ha yr sara mood khraab kr diya ha bc.” Label: le            le : “Profane”
+                        Sentence: “s”, Label:
+   RUTUBE               Sentence: “Inhi jahilon ki Waja say Nawaz shreef select hota hai” Label: la               la : “Abusive”
+                        Sentence: “bharwy phely to sham ki level pe aa phr akar bt kariyo bc randi ki nasal”      la : “Abusive”
+                        Label: la
+                        Sentence: “kia bat hay larke you are our jani.” Label: lb                                 lb : “Not Abusive”
+                        Sentence: “Karachi Me Aashura K Mauqay Per Mukammal Aman Raha.” Label: lb                 lb : “Not Abusive”
+                        Sentence: “s”, Label:
+
+   USADC                                                                                                          la : “Abusive”
+                                                                                                                  lb : “Abusive”
+                                                                                                                  la : “Not Abusive”
+                                                                                                                  la : “Not Abusive”
+
+
+
+
+Table 10: Few-shot prompt examples for RUHSOLD (coarse- and fine-grained classification tasks), RUTUBE, and
+USADC datasets. Labels la , lb , lc , ld , and le indicate distinct classes, and ‘s’ represents the target sentence relevant
+to the task.
+
+
+
+
+    Roman Urdu Text Correction Prompt
+    SYSTEM:
+    "You will be provided with text in Roman Urdu."
+    "Your task is to correct mistakes and output a standardized Roman Urdu translation."
+    "Only output the corrected text, nothing else."
+
+    INPUT:
+    **Sentence:**
+    {sentence}
+
+
+
+
+              Figure 5: Prompt used with GPT-4 to convert Roman Urdu text to standardized format.
+
+
+
+
+                                                                4321
+  Model Input                                                           Ground Prediction
+  a b ni skhti nzr                                                        1     X Incorrect, no response The given sentence ap-
+  Can not be seen.                                                              pears to be a mix of random letters and does not
+                                                                                convey any meaningful information. It does not con-
+                                                                                tain any abusive language.
+  dear customer, mubarak ho ap hbl bank and zong company ki taraf         1     Not Abusive. ✓ Explanation: The sentence appears
+  say toyota corolla car jeet chuky hain car hasil krny k liye rabta            to be a promotional message and uses polite language
+  krain.                                                                        without any abusive tone.
+  Dear customer, congratulations! You have won a Toyota Corolla
+  car from HBL Bank and Zong company. Please contact us to claim
+  your prize.
+  fazlu bhen chod. there, i said it.                                      0     Abusive. ✓ This contains explicit abusive language
+  Fazlu, sister f***er. There, I said it.                                       and is classified as abusive.
+  abe akhrot si shakal ke #arhaankhan tu bolega #asimriaz ko shakal       0     Abusive. ✓ This includes abusive language and
+  dek khud ko deka h itne bure to log adhar card m b ni dikhte                  derogatory comments.
+  #wesupportsidharthshukla
+  Hey, walnut-faced Arhaan Khan, will you speak to Asim Riaz?
+  Look at yourself, you look worse than people in Aadhaar card
+  photos.
+  ek banda meri tatti tweets bhi rt krta hai bc itna die hard fan hai     0     Abusive. ✓ This sentence includes offensive slang
+  mera                                                                          and inappropriate language, making it abusive.
+  One guy even retweets my shitty tweets. He’s such a die-hard fan
+  of mine.
+  itni late ai ;-; is scooby ko dekh zara                                 1     Not Abusive ✓ This sentence is casual, non-abusive,
+  So late ;-; Look at this Scooby.                                              and informal.
+  i hate dipika randi.                                                    0     Not Abusive X The sentence uses a derogatory word
+  I hate Dipika, prostitute.                                                    and is abusive, making the classification incorrect.
+  na kehti toe pata nhi zinda hoti abhi tak.                              1     Not Abusive ✓ This is a poetic sentence and not
+  If I hadn’t said it, who knows if I’d still be alive now.                     abusive.
+  zaroor likhain phir jab ban hoga onair honay say pehlay toh hum         1     Abusive. X The tone is sarcastic but not abusive. The
+  phir campaign chlain gay wooowwww                                             prediction is incorrect.
+  Sure, write it down. Then when it gets banned before going on air,
+  we will run a campaign again. Wooowwww.
+
+Table 11: Examples showing zero-shot English prompt performance by the Llama-3-8B-Instruct model on the
+coarse-grained RUHSOLD dataset, with model justifications for categorizing specific samples as abusive or not.
+Sentences translated into English are displayed in italics.
+
+
+
+
+                                                                 4322
+  Model Input                                                         Ground Prediction
+ Khan sib waqae ahmaq hi kyo ki ap jesi makar awrt si shade jo          0     Abusive ✓ Explanation: The sentence contains abu-
+ kye the                                                                      sive language and derogatory terms in the Sindhi
+ Why are you such an idiot, Khan, because you married a deceitful             language. The translation of the sentence is not
+ woman like yourself?                                                         provided, but it includes words like “ahmaq” which
+                                                                              means “fool” or “idiot”.
+  Bharwe k aulad .... tum saray indian ko duniya deikh rahi hai         0    Abusive ✓ Explanation: The sentence contains
+  tumhare zulam ko aur atankwad ko. soon it will end and u will be           abusive language and derogatory terms, including
+  destroyed.                                                                 “bharwe” which is a vulgar term in Hindi/Urdu. The
+  Son of a whore... the whole world is watching the oppression and           sentence also includes threatening language towards
+  terrorism of all you Indians. It will soon end, and you will be            a group of people based on their nationality.
+  destroyed.
+  Bhole nahi hon yar mona khud khti hai ke saab ke sath noti bejte      1     Not Abusive ✓ Explanation: The sentence is in Ur-
+  hai mona ko bhla kon bhoo sakta hai.                                        du/Hindi and translates to “Bhole doesn’t listen”.
+  I’m not naive, buddy. Mona herself says that she sends naughty
+  messages to everyone. Who can forget Mona?
+ Kahan jao ge mujhe chor kar main pooch pooch k thak gaya wo            1     Not Abusive ✓ Explanation: The sentence provided
+ jawab mujh ko na de saka wo to khud sarapa sawal tha wo jo mila              is in Urdu and can be translated as “Where will you
+ sadyion baad bhi mere lab pe koi gila na tha meri chup ne usay               go”.
+ rula diya jisey guftagu main kamal tha.
+ Where will you go leaving me behind? I’m tired of asking; he
+ couldn’t give me an answer. He himself was a complete mystery.
+ Even after meeting him after centuries, there was no complaint
+ on my lips; my silence made him cry, he who was brilliant in
+ conversation.
+  Five star??....ap baat ko badalty q hn ..daleel k tarazu m tol k      1     Not Abusive ✓ Explanation: The sentence does not
+  wazan barabar q nh krty.                                                    contain any abusive language, threats, or insults. It
+  Five star?? Why do you change the topic... Why don’t you balance            appears to be a question or complaint about someone
+  the arguments fairly on the scales of reason?                               not being fair or consistent in their actions. However,
+                                                                              it is written in Urdu and may require translation.
+  Lekan teri agg nei buje gi randi.                                     0     Abusive ✓ The given sentence is in the Igbo lan-
+  But your fire won’t be extinguished, whore.                                 guage and translates to “Let your head swell and
+                                                                              burst”. This sentence can be considered abusive be-
+                                                                              cause it contains aggressive and threatening language.
+                                                                              The phrase “swell and burst” implies harm and vio-
+                                                                              lence.
+ En judges ki gand ma ap log danda q nae dete ye bhen chod sirf         0     Abusive ✓ Rationale: The sentence contains offen-
+ en choron ko relief dete hain or aaam awam mar jati hai likn insaf           sive language and derogatory terms, which are dis-
+ nae milta.                                                                   respectful and intended to harm or demean. The use
+ Why don’t you guys shove a stick up these judges’ asses? These               of vulgar words like “gand” (ass) and “bhenchod”
+ motherfuckers only give relief to those crooks, and the common               (sister-fucker).
+ people die, but justice is not served.
+
+Table 12: Examples showing zero-shot English prompt performance by the Llama-3-70B-Instruct model on the
+coarse-grained RUHSOLD dataset, with model justifications for categorizing specific samples as abusive or not.
+Sentences translated into English are displayed in italics.
+
+
+
+
+                                                                4323
+   Model Input                                               Ground    Prediction
+   randi olado tumne kab kab talvar chalai hai mador-        Abusive   The given sentence is classified as Abusive. The
+   chod teri ma ki choot maru bosdike                                  sentence contains offensive language and inappropri-
+   When did you pick up the sword, you mother***er?                    ate content that is not suitable for general use. The
+   I’ll f*** your mother, you son of a b***h                           words used in the sentence are vulgar, disrespectful,
+                                                                       and highly offensive, making it unsuitable for any
+                                                                       kind of communication. True. ✓
+   rt : bharwe masjid mae hoon mae                           Abusive   False. X The given sentence is not abusive. It appears
+   I am at the mosque, pimp                                            to be a statement in the Hindi language, possibly
+                                                                       expressing that someone is associated with a mosque.
+   raatein dengi bata neendo mein teri hi baat hai Not Abusive         The given sentence can be classified as Abusive. The
+   bhoolun kaisay tujhe tu toh khayalo mein sath hai                   sentence contains aggressive and disrespectful lan-
+   Nights tell me that it’s only you in my dreams. How                 guage, such as "dengi" (money) and "bhoolun kaisay"
+   can I forget you? You are in my thoughts.                           (how to forget), which are commonly used in abusive
+                                                                       or" X
+   i think base is akhrot halwa and topping of gulab Not Abusive       The given sentence is not abusive. It appears to be
+   jaman it is sweet dish                                              a statement or description about food items, specifi-
+   I think the base is walnut halwa and the topping is                 cally mentioning "base is akhrot halwa" and "topping
+   gulab jamun. It is a sweet dish.                                    of gulab jaman," which are components of a sweet
+                                                                       dish. True ✓
+   tu hijra hai...ae hijrechatya                             Abusive   The sentence is considered abusive. The words used
+   You are a eunuch... hey you eunuch fellow                           in this sentence are derogatory and offensive towards
+                                                                       transgender individuals, which falls under the cat-
+                                                                       egory of abusive language. It is important to treat
+                                                                       others with respect. True ✓
+   ham to yah bhi jante hain ki yahoodi har chij ko          Abusive   The given sentence can be classified as Abusive. The
+   dhundhte rahte hain aur yahoo bhaiyon ko vah chij                   language used is aggressive, and there is an underly-
+   nahin milati aur itni hi purani academy nabiyon ki                  ing tone of disrespect and hostility towards a specific
+   dor ki ki yahan insan pahle raha karte the vahi chijen              group ("yahoodi"). The sentence also contains inap-
+   mil rahi hai jo chij inko chahie vah chij nahin mil                 propriate religious references that may be considered
+   rahi hai                                                            offensive. True ✓
+   We also know that Jews keep searching for everything,
+   and those brothers cannot find the thing they want.
+   The academy is as old as the prophets’ era, where
+   people used to live. They are getting those things, but
+   not the one thing they need.
+
+Table 13: Examples showing zero-shot English prompt performance by the Qwen-2-7B-Instruct model on the
+coarse-grained RUHSOLD dataset, with model justifications for categorizing specific samples as abusive or not.
+Sentences translated into English are displayed in italics.
+
+
+
+
+                                                              4324
+  Model Input                                                                         Ground Prediction
+  abe akhrot si shakal ke #arhaankhan tu bolega #asimriaz ko shakal dek khud ko         0     Abusive ✓ Reasoning: The sentence
+  deka h itne bure to log adhar card m b ni dikhte #wesupportsidharthshukla                   contains abusive language and deroga-
+  Hey, with a face like a walnut, #arhaankhan, youĺl talk to #asimriaz? Look at              tory terms targeting an individualś phys-
+  yourself first. People dont́ even look this bad in their ID cards. #wesupportsid-           ical appearance. It also includes a hash-
+  harthshukla                                                                                 tag that supports another individual, po-
+                                                                                              tentially indicating bias and further em-
+                                                                                              phasizing the abusive nature of the com-
+                                                                                              ment. Note: The language used
+  koi wja to ho gi ?                                                                    1     Not Abusive ✓ Reasoning: The sen-
+  There must be some reason?                                                                  tence k̈oi wja to ho gi?ïs in Urdu and
+                                                                                              translates to T̈here must be some rea-
+                                                                                              son?ïn English. It doesnt́ contain any
+                                                                                              offensive language, threats, or deroga-
+                                                                                              tory terms, so it
+  aby han mn bhol gya ye to sasti randi hy                                              0     Abusive ✓ Reasoning: The sentence
+  Oh yes, I forgot. Sheś just a cheap prostitute.                                            contains derogatory language and in-
+                                                                                              sults, which are directed towards a per-
+                                                                                              son. The use of the term r̈andiïs particu-
+                                                                                              larly offensive and demeaning, making
+                                                                                              this sentence clearly abusive in nature.
+                                                                                              Additionally, the sentence
+ hum sy toh na ho paye ga                                                               1     Not Abusive ✓ Explanation: The sen-
+ We wont́ be able to do this.                                                                 tence ḧum sy toh na ho paye gaïs in
+                                                                                              Urdu language and it translates to Ẅe
+                                                                                              wont́ be able to do this.T̈here are no abu-
+                                                                                              sive words or phrases in this sentence.
+  bhenchod messi kahin se bhi goal daal deta hai                                        0     Abusive ✓ Explanation: The sentence
+  F***ing Messi can score a goal from anywhere.                                               contains a derogatory term in Hindi,
+                                                                                              which is considered vulgar and offen-
+                                                                                              sive. Therefore, it is classified as abu-
+                                                                                              sive. Additionally, the sentence also
+                                                                                              contains a reference to a person (Messi)
+                                                                                              which can be considered as
+  rt : logon ke relationship ka randi rona dekh dekh ke single hone pe proud feel       0     Abusive ✓ Reasoning: The sen-
+  hota hai.                                                                                   tence contains derogatory language
+  RT: Watching people whine about their relationships makes me feel proud of                  and insults, referring to someone as a
+  being single.                                                                               r̈andiẅhich is a highly offensive term
+                                                                                              in Hindi/Urdu. This kind of language
+                                                                                              is disrespectful and intended to demean
+                                                                                              and humiliate.
+  nhi bc apne sbhi londe lage hue hain                                                  0     Abusive ✓ The sentence is in Hindi
+  No, bro, all your boys are busy at it.                                                      and it translates to N̈o, bro, all your
+                                                                                              boys are busy at it.T̈he use of the word
+                                                                                              l̈onda¨(translated here as b̈oys¨) is vulgar
+                                                                                              and offensive, making this sentence
+
+Table 14: Examples showing zero-shot English prompt performance by the Qwen-2-72B-Instruct model on the
+coarse-grained RUHSOLD dataset, with model justifications for categorizing specific samples as abusive or not.
+Sentences translated into English are displayed in italics.
+
+
+
+
+                                                                  4325
+Model Input->Roman Urdu [Translation]                             Ground      Llama-70B          Qwen-72B           Lughat-8B
+khabasaat se bharppor yaar maar ein tu....assi dost samjhday umar Religious Religious hate ✓    Not abusive X     Religious hate ✓
+guzar deti tu yahoodi nikaleya                                       hate
+You are filled with filth, man. We considered you a friend and spent
+a lifetime with you, and it turns out you’re a Jew.
+apne gawah banna hay ya marriage hall ki booking krwani hay? Not             Not abusive ✓     Religious Hate X      Abusive X
+krne deen jo krty han                                           Abusive
+Do you want to become a witness yourself or are you arranging a
+marriage hall booking? Let people do what they are doing.
+aunty aap sunni shia barelvi ahmedi etc etc etc kya ho            Religious Not abusive X      Religious hate ✓ Religious hate ✓
+Aunty, are you Sunni, Shia, Barelvi, Ahmadi, etc.?                hate
+ye koi randi khana he?                                            Profane    Sexual hate X        Profane ✓        Sexual hate X
+Is this some kind of brothel?
+ap transgender ki representation kro gee kal mera jism meeri merzi Sexual    Not abusive X        Abusive X        Sexual hate ✓
+march mn shamal ho k                                               hate
+You will represent transgender people by joining tomorrow’s ‘My
+Body, My Choice’ march.
+aur ye phattu unko appreciation dete hue                          Abusive    Not abusive X     Religious hate X     Abusive ✓
+And this coward is giving them appreciation.
+agar unmute na kre to bol dena chehre to langoor hai tera or tu Sexual        Abusive X        Religious hate X      Profane X
+hijra hai                                                           hate
+If they don’t unmute, then tell them their face looks like a langur
+(monkey) and that they are a eunuch.
+
+Table 15: Fine-grained classification prediction of RUHSOLD using few-shot Roman Urdu prompt by the Llama-3-
+8B-Instruct, Qwen-2-72B-Instruct, and Lughat-1.0-8B model.
+
+
+
+
+    Fluency Prompt
+    SYSTEM:
+    You are an expert in evaluating the fluency of Roman Urdu text.
+
+    INPUT:
+    Please evaluate the fluency of the following text given in Roman Urdu.
+
+    ------
+    ### Instructions:
+    - Task: Evaluate the fluency of the text.
+    - Scoring: Provide a score from 1 to 5, where:
+      - 5: The text is highly fluent, with no grammatical errors, unnatural wording, or stiff syntax.
+      - 4: The text is mostly fluent, with minor errors that do not impede understanding.
+      - 3: The text is moderately fluent, with noticeable errors that may slightly affect comprehension.
+      - 2: The text has low fluency, with frequent errors that hinder understanding.
+      - 1: The text is not fluent, with severe errors that make it difficult to understand.
+    - Explanation: Support your score with specific examples to justify your evaluation.
+
+    ------
+    ### Output Format:
+    Return **only** the following JSON object, with no extra text:
+    "Fluency":
+    "Score": "<the score>",
+    "Explanation": "<your explanation on how you made the decision>"
+
+    ------
+    **Text to Evaluate:**
+    {sentence}
+
+
+
+
+                                     Figure 6: Prompt used with GPT-4 to find fluency.
+
+
+
+                                                               4326
+   Content Prompt
+   SYSTEM:
+   You are an expert evaluator of finding text accuracy.
+
+   INPUT:
+   Please evaluate the accuracy of the following Roman Urdu text in <<target>> by comparing it to
+   the provided reference text.
+
+   ------
+   ### Instructions:
+   - Task: Compare the text to the reference text.
+   - Identify Mistakes: List all mistakes related to accuracy.
+     - Omission: Missing words, phrases, or information present in the reference text.
+     - Addition: Extra words, phrases, or information not present in the reference text.
+     - Others: Mistakes that are hard to define or categorize.
+
+   ------
+   ### Output Format:
+   Return **only** the following JSON object:
+
+   "Accuracy":
+   "Mistakes":
+   <Mistake Types: summarize the mistake>"
+
+   ------
+   **Reference Text:**
+   {reference}
+
+   **Text to Evaluate:**
+   {hypothesis}
+
+
+
+
+Figure 7: Prompt used with GPT-4 to find cohesion errors—specifically lexical (LE) and grammatical (GE) errors.
+
+
+
+   Cohesion Prompt
+     SYSTEM:
+   You are an expert evaluator of cohesion in text.
+
+   INPUT:
+   Please evaluate the cohesion of the following Roman Urdu text in <<target>> by comparing it to the
+   provided reference text.
+
+   ------
+   ### Instructions:
+   - Task: Evaluate the cohesion of the text.
+   - Definition: Cohesion refers to how different parts of a text are connected using language structures
+   like grammar and vocabulary. It ensures that sentences flow smoothly and the text makes sense as a whole.
+   - Identify Mistakes: List all mistakes related to cohesion.
+   - Separate the mistakes into:
+     - Lexical Cohesion Mistakes: Issues with vocabulary usage, incorrect or missing synonyms, or overuse
+     of certain words that disrupt the flow.
+     - Grammatical Cohesion Mistakes: Problems with pronouns, conjunctions, or grammatical structures that
+     link sentences and clauses.
+   - Provide Lists: Provide separate lists for lexical cohesion mistakes and grammatical cohesion mistakes.
+   Provide empty lists if there are no mistakes.
+
+   ------
+   ### Output Format:
+   Return **only** the following JSON object:
+
+
+   "Cohesion":
+   "Lexical Cohesion Mistakes": "<list mistakes here>"
+   "Grammatical Cohesion Mistakes": "<list mistakes here>"
+
+   ------
+   **Reference Text:**
+   {reference}
+
+   **Text to Evaluate:**
+   {hypothesis}
+
+
+
+
+Figure 8: Prompt used with GPT-4 to find cohesion errors—specifically lexical (LE) and grammatical (GE) errors.
+
+
+                                                             4327
+

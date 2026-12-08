@@ -1,0 +1,6 @@
+task,raw,blank,conflicts,duplicates,cross_corpus_removed,retained
+ru2,10013,0,0,23,0,9990
+ru5,9212,0,2,17,0,9193
+emotion,28002,0,0,1026,0,26976
+ruecd,26797,0,191,757,1309,24540
+toxic,72771,0,31,415,10051,62274

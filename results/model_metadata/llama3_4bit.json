@@ -1,0 +1,11 @@
+{
+  "model_id": "meta-llama/Meta-Llama-3-8B-Instruct",
+  "source_repo": "NousResearch/Meta-Llama-3-8B-Instruct",
+  "revision": "53346005fb0ef11d3b6a83b12c895cca40156b6c",
+  "precision": "4bit",
+  "torch": "2.15.0+cu132",
+  "transformers": "5.24.1",
+  "gpu": "NVIDIA RTX 4000 Ada Generation",
+  "vram_gb": 19.55023193359375,
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]"
+}

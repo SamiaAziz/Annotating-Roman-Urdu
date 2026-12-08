@@ -1,0 +1,11 @@
+question,error_priority,retained
+Does the writer directly insult a person or group?,0.46266522876027494,True
+Does the writer threaten harm or wish harm on someone?,0.40894525117595465,True
+Is profanity used without a clear target?,0.17285709685909195,False
+Is a negative judgment directed at a religious identity or belief?,0.18996341052748586,False
+Is hostility or degradation based on gender or sex?,0.29018010988321574,True
+Is the writer only criticizing an idea or action without insulting a person?,0.27689199860627844,True
+Is potentially offensive language being quoted or discussed rather than endorsed?,0.06870245967694125,False
+Does the message express contempt toward a person or group?,0.23335287275910124,False
+Is the expression an ordinary friendly joke without apparent hostility?,0.2400537203797601,True
+Is there explicit vulgar or obscene language?,0.25537974511199424,True

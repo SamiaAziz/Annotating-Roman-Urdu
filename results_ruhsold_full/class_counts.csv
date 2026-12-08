@@ -1,0 +1,22 @@
+task,split,label,n
+ru2,test,Abusive,931
+ru2,test,Not abusive,1070
+ru2,train,Abusive,3321
+ru2,train,Not abusive,3830
+ru2,validation,Abusive,373
+ru2,validation,Not abusive,426
+ru5,test,Abusive,434
+ru5,test,Not abusive,990
+ru5,test,Profane,119
+ru5,test,Religious hate,146
+ru5,test,Sexual hate,155
+ru5,train,Abusive,1584
+ru5,train,Not abusive,3522
+ru5,train,Profane,422
+ru5,train,Religious hate,518
+ru5,train,Sexual hate,535
+ru5,validation,Abusive,184
+ru5,validation,Not abusive,393
+ru5,validation,Profane,38
+ru5,validation,Religious hate,49
+ru5,validation,Sexual hate,74

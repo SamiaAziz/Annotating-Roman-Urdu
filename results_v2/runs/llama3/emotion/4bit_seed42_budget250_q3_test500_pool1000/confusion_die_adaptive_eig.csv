@@ -1,0 +1,9 @@
+,anger,disgust,fear,happy,neutral,sad,surprise,INVALID
+anger,66,6,0,0,1,1,0,0
+disgust,8,37,0,9,2,7,6,0
+fear,2,0,51,0,2,9,5,0
+happy,1,4,1,52,4,8,2,0
+neutral,3,7,0,1,60,2,0,0
+sad,1,5,2,1,4,59,2,0
+surprise,0,11,4,2,3,1,48,0
+INVALID,0,0,0,0,0,0,0,0

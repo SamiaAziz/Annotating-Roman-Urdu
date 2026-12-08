@@ -1,0 +1,34 @@
+# Python junk
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets (never push)
+.env
+.env.*
+*.key
+*.pem
+.cache/
+
+# Model answer caches (big, can be made again)
+**/cache/
+*.sqlite
+
+# Logs
+*.log
+
+# Copy of Maab et al.'s public repo (link to it instead)
+results_v2/official_maab/
+
+# Third-party datasets and paper (private/licensed)
+**/raw/
+**/sources/*.pdf
+
+# Files containing raw texts from third-party datasets (not shared publicly)
+**/splits/
+**/test_annotations.csv
+**/pool_annotations.csv
+**/error_analysis.csv
+results_v2/repro_*_bf16_*.csv

@@ -1,0 +1,13 @@
+question,error_priority,rank,retained
+Does the writer express anger or irritation?,0.23899651356250595,1,True
+"Does the writer express emotional pain, grief or loss?",0.18935691504354016,8,False
+Does the writer express fear or worry about a possible threat?,0.2582153945869072,0,True
+"Does the writer express joy, pleasure or satisfaction?",0.2119584412354706,5,True
+Does the writer react to something unexpected or unbelievable?,0.13460911845888093,11,False
+Does the writer express revulsion or aversion?,0.21326390344056154,4,True
+Is the text primarily factual without a clear emotion?,0.22266374464642535,3,True
+Does the writer blame someone or express hostility?,0.22846536015760846,2,True
+Does the writer express disappointment or helplessness?,0.15965174787658726,10,False
+Is uncertainty about a future event causing distress?,0.1740464270740584,9,False
+Is the writer celebrating or expressing gratitude?,0.1898365612643055,7,False
+Does the writer express shock rather than anticipation of harm?,0.19662933857804296,6,False

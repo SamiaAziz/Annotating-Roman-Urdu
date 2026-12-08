@@ -1,0 +1,33 @@
+{
+  "out": ".",
+  "stage": "experiment",
+  "models": [
+    "qwen2"
+  ],
+  "tasks": [
+    "ru2",
+    "ru5",
+    "emotion",
+    "ruecd",
+    "toxic"
+  ],
+  "precision": "4bit",
+  "batch": 8,
+  "preset": "pilot",
+  "seed_budgets": null,
+  "seeds": null,
+  "test_cap": null,
+  "pool_cap": null,
+  "question_budget": 3,
+  "repro_cap": null,
+  "maab_repo": null,
+  "bootstrap": 500,
+  "effective_budgets": [
+    100
+  ],
+  "effective_seeds": [
+    42
+  ],
+  "effective_test_cap": 200,
+  "effective_pool_cap": 300
+}

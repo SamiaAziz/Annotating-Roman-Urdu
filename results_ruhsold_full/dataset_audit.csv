@@ -1,0 +1,3 @@
+task,raw,blank,conflicts,duplicates,cross_corpus_removed,cross_corpus_near_dup_removed,split_realigned_to_ru2,near_dup_cross_split_removed,near_dup_rows_grouped,retained,data_version
+ru2,10013,0,0,23,0,0,0,39,85,9951,v2-neardup
+ru5,9212,0,2,17,0,0,4066,30,82,9163,v2-neardup

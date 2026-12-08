@@ -1,0 +1,58 @@
+task,split,label,n
+emotion,test,anger,400
+emotion,test,disgust,371
+emotion,test,fear,373
+emotion,test,happy,390
+emotion,test,neutral,395
+emotion,test,sad,397
+emotion,test,surprise,369
+emotion,train,anger,3200
+emotion,train,disgust,2964
+emotion,train,fear,2984
+emotion,train,happy,3120
+emotion,train,neutral,3158
+emotion,train,sad,3181
+emotion,train,surprise,2954
+emotion,validation,anger,400
+emotion,validation,disgust,371
+emotion,validation,fear,373
+emotion,validation,happy,390
+emotion,validation,neutral,395
+emotion,validation,sad,397
+emotion,validation,surprise,369
+ru2,test,Abusive,931
+ru2,test,Not abusive,1070
+ru2,train,Abusive,3321
+ru2,train,Not abusive,3830
+ru2,validation,Abusive,373
+ru2,validation,Not abusive,426
+ru5,test,Abusive,434
+ru5,test,Not abusive,990
+ru5,test,Profane,119
+ru5,test,Religious hate,146
+ru5,test,Sexual hate,155
+ru5,train,Abusive,1584
+ru5,train,Not abusive,3522
+ru5,train,Profane,422
+ru5,train,Religious hate,518
+ru5,train,Sexual hate,535
+ru5,validation,Abusive,184
+ru5,validation,Not abusive,393
+ru5,validation,Profane,38
+ru5,validation,Religious hate,49
+ru5,validation,Sexual hate,74
+ruecd,test,negative,733
+ruecd,test,neutral,747
+ruecd,test,positive,848
+ruecd,train,negative,5861
+ruecd,train,neutral,5976
+ruecd,train,positive,6784
+ruecd,validation,negative,733
+ruecd,validation,neutral,747
+ruecd,validation,positive,848
+toxic,test,normal,4445
+toxic,test,toxic,1150
+toxic,train,normal,35563
+toxic,train,toxic,9204
+toxic,validation,normal,4445
+toxic,validation,toxic,1150

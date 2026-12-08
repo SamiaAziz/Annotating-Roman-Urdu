@@ -1,0 +1,33 @@
+{
+  "out": "results_ruhsold_full",
+  "stage": "experiment",
+  "models": [
+    "llama3"
+  ],
+  "tasks": [
+    "ru2",
+    "ru5"
+  ],
+  "precision": "4bit",
+  "batch": 16,
+  "preset": "extended",
+  "seed_budgets": null,
+  "seeds": [
+    42
+  ],
+  "test_cap": 100000,
+  "pool_cap": 1000,
+  "question_budget": 3,
+  "repro_cap": null,
+  "maab_repo": null,
+  "bootstrap": 2000,
+  "pool_reasoning": false,
+  "effective_budgets": [
+    250
+  ],
+  "effective_seeds": [
+    42
+  ],
+  "effective_test_cap": 100000,
+  "effective_pool_cap": 1000
+}

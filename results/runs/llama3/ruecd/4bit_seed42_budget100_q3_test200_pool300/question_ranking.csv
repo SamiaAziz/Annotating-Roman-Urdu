@@ -1,0 +1,11 @@
+question,error_priority,retained
+Does the writer express satisfaction with a product or service?,0.3072596714297333,True
+Does the writer complain about a product defect or poor quality?,0.11933330599334327,False
+Does the writer complain about delivery or service?,0.1851869829039488,True
+Does the writer recommend the product or say it was worth buying?,0.17364820859984317,True
+Does the writer express an overall unfavorable evaluation?,0.36293034282960646,True
+Does the text contain both praise and criticism?,0.09758630748702715,False
+Is the review primarily factual without an evaluative opinion?,0.2861139933608202,True
+Is an apparently positive phrase negated or used sarcastically?,0.0776946570327067,False
+"Does the writer describe a return, refund or unmet expectation?",0.13652010730412956,False
+Does the writer express an overall favorable evaluation?,0.38241524758407597,True

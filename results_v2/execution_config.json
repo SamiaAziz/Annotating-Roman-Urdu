@@ -1,0 +1,37 @@
+{
+  "out": "results_v2",
+  "stage": "reproduce",
+  "models": [
+    "llama3"
+  ],
+  "tasks": [
+    "ru2",
+    "ru5",
+    "emotion",
+    "ruecd",
+    "toxic"
+  ],
+  "precision": "bf16",
+  "batch": 1,
+  "preset": "conference",
+  "seed_budgets": null,
+  "seeds": null,
+  "test_cap": null,
+  "pool_cap": null,
+  "question_budget": 3,
+  "repro_cap": null,
+  "maab_repo": "results_v2/official_maab",
+  "bootstrap": 2000,
+  "pool_reasoning": false,
+  "effective_budgets": [
+    250,
+    500
+  ],
+  "effective_seeds": [
+    42,
+    43,
+    44
+  ],
+  "effective_test_cap": null,
+  "effective_pool_cap": 2000
+}

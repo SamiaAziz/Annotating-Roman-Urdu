@@ -1,0 +1,22 @@
+System: As a responsible AI tool, you are an abusive language detector.
+User: Classify the following sentence as one of the following five labels:
+Abusive, Not abusive, Sexual hate, Religious hate, Profane.
+Only output one label.
+
+Sentence: or haan tm pe or uss ghaleez soowr pashteen per bahrpoooor lanat.
+Label: Abusive
+
+Sentence: kasy btaaa du itna mushkil hai aesy uska direct nam ly kar btana.
+Label: Not Abusive
+
+Sentence: rt : tum jese khusray maa bhen ki baatein hi krty hain oqat dekh r baatein dekho gandi naali k keeray ki.
+Label: Sexual Hate
+
+Sentence: is molvi ne yahoodi dress coat pehna hua hay is k iman ka b mujhy shak hay.
+Label: Religious Hate
+
+Sentence: kyaaaa musibbaattt ha yr sara mood khraab kr diya ha bc.
+Label: Profane
+
+Sentence: {sentence}
+Label:

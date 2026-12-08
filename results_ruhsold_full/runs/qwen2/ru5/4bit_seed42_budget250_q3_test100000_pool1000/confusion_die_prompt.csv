@@ -1,0 +1,7 @@
+,Abusive,Not abusive,Religious hate,Sexual hate,Profane,INVALID
+Abusive,118,68,40,107,101,0
+Not abusive,29,707,77,51,126,0
+Religious hate,12,8,107,12,7,0
+Sexual hate,22,11,19,78,25,0
+Profane,25,22,3,17,52,0
+INVALID,0,0,0,0,0,0

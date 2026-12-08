@@ -1,0 +1,5 @@
+,negative,positive,neutral,INVALID
+negative,44,6,13,0
+positive,13,47,13,0
+neutral,19,13,32,0
+INVALID,0,0,0,0
